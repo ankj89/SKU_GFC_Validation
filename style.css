@@ -1671,3 +1671,33 @@ header h1{
     white-space: pre-wrap;
     direction: ltr;
 }
+
+
+/* Project-level reference documents live with the BOQ uploads. */
+.project-reference-uploads {
+    margin-top:18px;
+    padding-top:14px;
+    border-top:1px solid #e3e8f0;
+}
+.project-reference-uploads > h3 {
+    margin:0 0 10px;
+}
+.project-reference-grid {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:12px;
+}
+.project-reference-grid .upload-card {
+    min-width:0;
+    margin:0;
+    padding:14px;
+    border:1px dashed #c8d4e4;
+    border-radius:10px;
+    background:#fbfcfe;
+}
+.project-reference-grid .upload-card h3 { margin:0 0 8px; }
+.project-reference-grid input[type="file"] { max-width:100%; }
+.project-reference-grid .muted-note { margin:7px 0 0; }
+@media(max-width:760px) {
+    .project-reference-grid { grid-template-columns:1fr; }
+}

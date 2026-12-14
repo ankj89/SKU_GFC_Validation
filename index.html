@@ -90,6 +90,23 @@
     id="boqPdfInput"
     accept=".pdf">
 
+<div class="project-reference-uploads">
+  <h3>Project reference documents</h3>
+  <div class="project-reference-grid">
+    <div class="upload-card">
+      <h3>GFC Drawing PDF</h3>
+      <input type="file" id="gfcPdfInput" accept=".pdf,application/pdf">
+      <p class="muted-note">Upload the complete GFC drawing set. The same PDF will be used for room-wise page mapping and GFC validation.</p>
+    </div>
+    <div class="upload-card">
+      <h3>Site Validation Report PDF</h3>
+      <input type="file" id="siteReportInput" accept=".pdf,application/pdf">
+      <p class="muted-note">Selectable PDF text is extracted page-wise and displayed against matching room names.</p>
+      <div id="siteReportStatus" class="file-status">No site report uploaded.</div>
+    </div>
+  </div>
+</div>
+
        
 
 </section>
@@ -211,8 +228,6 @@
       <div class="mapped-page-summary"><b>Mapped pages for selected room</b><div id="roomMappedTags" class="mapping-tags"><span class="muted-note">No pages mapped yet.</span></div></div>
     </div>
     <aside class="room-config-side">
-      <div class="upload-card"><h3>GFC Drawing PDF</h3><input type="file" id="gfcPdfInput" accept=".pdf,application/pdf"><p class="muted-note">Upload the complete GFC drawing set. The original PDF viewer and page indexer use this same file.</p></div>
-      <div class="upload-card"><h3>Site Validation Report PDF</h3><input type="file" id="siteReportInput" accept=".pdf,application/pdf"><p class="muted-note">Selectable PDF text is extracted page-wise and displayed against matching room names.</p><div id="siteReportStatus" class="file-status">No site report uploaded.</div></div>
       <div class="upload-card"><h3>Site photographs</h3><label for="sitePhotosInput" class="upload-button">＋ Upload selected-room photographs</label><input type="file" id="sitePhotosInput" accept="image/*" multiple><p class="muted-note">Photographs are attached to the currently selected room.</p><div id="sitePhotosGallery" class="site-photo-grid"></div></div>
       <div id="roomMappingSaveMsg" class="file-status"></div>
     </aside>

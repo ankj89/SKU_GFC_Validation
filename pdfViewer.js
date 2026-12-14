@@ -126,7 +126,7 @@ await generateThumbnails();
 async function renderGFCPagePreview(pageNumber, canvas) {
     if (!pdfDocument || !canvas) return false;
     const page = await pdfDocument.getPage(Number(pageNumber));
-    const viewport = page.getViewport({ scale: 1.8 });
+    const viewport = page.getViewport({ scale: 3.0 });
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);
     const context = canvas.getContext("2d", { alpha: false });

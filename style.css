@@ -1906,7 +1906,7 @@ header h1{
 /* v11 requested updates: persistent room-page preview and unified SKU panel */
 .room-config-side {
     display: grid;
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
     gap: 12px;
     height: 680px;
     min-height: 520px;
@@ -1963,7 +1963,7 @@ header h1{
 #skuValidationBody .sku-validation-subtitle { margin: 8px 0 12px; }
 #validationSection .category-panel { margin-top: 12px; }
 @media (max-width: 900px) {
-    .room-config-side { height:auto; grid-template-rows:minmax(260px, 1fr) minmax(260px, 1fr) auto; }
+    .room-config-side { height:auto; grid-template-rows:minmax(260px, 3fr) minmax(220px, 2fr); }
 }
 #skuValidationBody .sku-validation-content {
     display: grid;

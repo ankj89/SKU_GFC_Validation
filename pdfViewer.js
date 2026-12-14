@@ -659,6 +659,10 @@ async function generateThumbnails(){
             "thumbnailPanel"
         );
 
+    if (!panel) {
+        thumbnailCanvases = [];
+        return;
+    }
     panel.innerHTML = "";
 
     thumbnailCanvases = [];

@@ -194,6 +194,14 @@ closeBtn.onclick = () => {
 // CURRENT SKU PANEL
 // =====================================
 
+function getCurrentValidationDescription(rawDescription) {
+    const text = String(rawDescription || "").replace(/\r/g, "");
+    if (!text.trim()) return "-";
+    const excluded = /^(?:location|elevation|service on|super category|sub super category|sku|price|qty)\s*:/i;
+    const lines = text.split(/\n+/).map(line => line.trim()).filter(line => line && !excluded.test(line));
+    return lines.join("\n") || text.trim();
+}
+
 function renderCurrentSKU(){
 
     if(!currentSKU){
@@ -207,7 +215,7 @@ function renderCurrentSKU(){
         currentSKU.item;
 
     document.getElementById("currentDescription").innerText =
-        currentSKU.description || "-";
+        getCurrentValidationDescription(currentSKU.description || "-");
 
     document.getElementById("currentQty").innerText =
         currentSKU.qty;

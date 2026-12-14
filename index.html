@@ -203,6 +203,10 @@
          <button type="button" id="nextMappingRoomBtn" class="primary-btn">Next room →</button>
        </div>
        <h3 id="roomPageMappingTitle">Upload the GFC drawing PDF to start mapping</h3>
+        <div class="room-page-tools">
+          <input type="search" id="roomPageSearch" placeholder="Search by page number, room, category or SKU">
+          <span id="roomPageFilterCount" class="muted-note"></span>
+        </div>
       <div id="roomPageCards" class="room-page-grid"><div class="empty-state">Upload the GFC PDF below. Page numbers and extracted text will appear here for room-wise mapping.</div></div>
       <div class="mapped-page-summary"><b>Mapped pages for selected room</b><div id="roomMappedTags" class="mapping-tags"><span class="muted-note">No pages mapped yet.</span></div></div>
     </div>
@@ -268,10 +272,7 @@
 
         <div class="pdf-body">
 
-    <div
-        id="thumbnailPanel"
-        class="thumbnail-panel">
-    </div>
+    <div id="thumbnailPanel" class="thumbnail-panel thumbnail-source-only" aria-hidden="true"></div>
 
     <div class="pdf-scroll-container">
 
@@ -319,31 +320,17 @@
 
         <!-- ================= CURRENT SKU ================= -->
 
-        <div class="current-panel">
-
+        <div class="validation-details-row">
+          <div class="current-panel">
             <h2>Current Validation</h2>
-
-           <div class="current-summary">
-
-    <div class="summary-room visually-hidden" id="currentRoom"></div>
-    <div class="summary-sku visually-hidden" id="currentSKU"></div>
-    <div class="summary-info">Qty : <span id="currentQty"></span></div>
-
-    <div id="currentDescription" class="summary-description"></div>
-    <span id="currentPrice" class="visually-hidden"></span>
-
-</div>
-
-           <hr>
-
-
-<hr>
-
-    
-
-          <!-- ========================================= -->
-<!-- TOP VALIDATION AREA -->
-<!-- ========================================= -->
+            <div class="current-summary">
+              <div class="summary-room visually-hidden" id="currentRoom"></div>
+              <div class="summary-sku visually-hidden" id="currentSKU"></div>
+              <div class="summary-info">Qty : <span id="currentQty"></span></div>
+              <div id="currentDescription" class="summary-description"></div>
+              <span id="currentPrice" class="visually-hidden"></span>
+            </div>
+          </div>
 
 <section class="sku-validation-card">
   <div class="sku-validation-heading">
@@ -462,6 +449,8 @@
 
 </div>
 </section>
+        
+        </div><!-- /.validation-details-row -->
         
         <!-- ================= CATEGORY ================= -->
 

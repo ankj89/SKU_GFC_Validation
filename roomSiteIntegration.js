@@ -18,7 +18,25 @@ function roomMappingStorageKey() {
 function getMappedPagesForRoom(roomName) {
     const key = normalizeRoomMapName(roomName);
     const entry = roomPageMappings[key] || roomPageMappings[roomName] || [];
+    const fullHome = roomPageMappings["full home"] || roomPageMappings["FULL HOME"] || [];
+    return [...new Set([...(entry || []).map(Number), ...fullHome.map(Number)].filter(n => n > 0))].sort((a,b) => a-b);
+}
+
+function getFullHomePages() {
+    const entry = roomPageMappings["full home"] || roomPageMappings["FULL HOME"] || [];
     return [...new Set((entry || []).map(Number).filter(n => n > 0))].sort((a,b) => a-b);
+}
+function isFullHomePage(pageNumber) {
+    return getFullHomePages().includes(Number(pageNumber));
+}
+function setFullHomePage(pageNumber, enabled) {
+    const page = Number(pageNumber);
+    const pages = new Set(getFullHomePages());
+    if (enabled) pages.add(page); else pages.delete(page);
+    roomPageMappings["full home"] = [...pages].sort((a,b) => a-b);
+    // Keep full-home mapping separate; room page lookup unions it in.
+    // This preserves any independent room-level mapping if the QS later unmarks it.
+    saveRoomMappings();
 }
 
 
@@ -166,21 +184,39 @@ function renderRoomPageCards() {
     const room = getSelectedMappingRoom();
     if (title) title.textContent = room ? `Select GFC pages for ${room}` : "Upload the GFC drawing PDF to start mapping";
     if (!isGFCPageIndexReady()) {
-        container.innerHTML = '<div class="empty-state">Upload the GFC PDF below. Page text and page numbers will appear here for room-wise mapping.</div>';
+        container.innerHTML = '<div class="empty-state">Upload the GFC PDF below. Page numbers and page text will appear here for room-wise mapping.</div>';
         renderRoomMappingSummary();
         return;
     }
     const pages = getGFCPageIndex();
     const mapped = new Set(getMappedPagesForRoom(room));
-    container.innerHTML = pages.map(page => {
-        const selected = mapped.has(Number(page.page));
+    const search = (document.getElementById("roomPageSearch")?.value || "").trim().toLowerCase();
+    const filtered = pages.filter(page => {
         const identified = getConciseDrawingIdentification(page.text || "");
-        return `<button type="button" class="room-page-card ${selected ? "selected" : ""}" data-room-page="${page.page}" aria-pressed="${selected}">
-            <span class="room-page-top"><b>Page ${page.page}</b><span>${selected ? "Mapped" : "＋ Map page"}</span></span>
-            <span class="room-page-thumb" data-thumb-page="${page.page}"></span>
-            <span class="room-page-text"><b>Room:</b> ${escapeRoomHtml(identified.room)}<br><b>Category / SKU:</b> ${escapeRoomHtml(identified.categorySku)}</span>
-        </button>`;
-    }).join("");
+        const haystack = `page ${page.page} ${page.text || ""} ${identified.room} ${identified.categorySku}`.toLowerCase();
+        return !search || haystack.includes(search);
+    });
+    const count = document.getElementById("roomPageFilterCount");
+    if (count) count.textContent = search ? `${filtered.length} of ${pages.length} pages` : `${pages.length} pages`;
+    container.innerHTML = filtered.map(page => {
+        const pageNo = Number(page.page);
+        const selected = mapped.has(pageNo);
+        const fullHome = isFullHomePage(pageNo);
+        const identified = getConciseDrawingIdentification(page.text || "");
+        const roomLabel = fullHome ? "Full-home drawing" :
+            (identified.room === "Room not identified" ? "Room not identified · possible full-home" : identified.room);
+        return `<article class="room-page-card-wrap">
+          <button type="button" class="room-page-card ${selected ? "selected" : ""} ${fullHome ? "full-home" : ""}" data-room-page="${pageNo}" aria-pressed="${selected}">
+            <span class="room-page-top"><b>Page ${pageNo}</b><span>${selected ? "Mapped" : "＋ Map page"}</span></span>
+            <span class="room-page-thumb" data-thumb-page="${pageNo}"></span>
+            <span class="room-page-text"><b>Room:</b> ${escapeRoomHtml(roomLabel)}<br><b>Category / SKU:</b> ${escapeRoomHtml(identified.categorySku)}</span>
+          </button>
+          <button type="button" class="full-home-toggle ${fullHome ? "active" : ""}" data-full-home-page="${pageNo}" aria-pressed="${fullHome}">
+            ${fullHome ? "✓ Full-home · mapped to all rooms" : "＋ Mark as full-home drawing"}
+          </button>
+        </article>`;
+    }).join("") || '<div class="empty-state">No pages match this search. Try a page number, room name, category or SKU keyword.</div>';
+
     container.querySelectorAll("[data-thumb-page]").forEach(slot => {
         const source = document.querySelector(`.thumbnail[data-page="${slot.dataset.thumbPage}"] canvas`);
         if (source) {
@@ -197,10 +233,17 @@ function renderRoomPageCards() {
             const roomKey = normalizeRoomMapName(room);
             if (!roomPageMappings[roomKey]) roomPageMappings[roomKey] = [];
             const current = new Set(roomPageMappings[roomKey].map(Number));
-            if (current.has(page)) current.delete(page);
-            else current.add(page);
+            if (current.has(page)) current.delete(page); else current.add(page);
             roomPageMappings[roomKey] = [...current].sort((a,b) => a-b);
             saveRoomMappings();
+            renderRoomPageCards();
+            renderRoomMappingSummary();
+        });
+    });
+    container.querySelectorAll("[data-full-home-page]").forEach(button => {
+        button.addEventListener("click", () => {
+            const page = Number(button.dataset.fullHomePage);
+            setFullHomePage(page, !isFullHomePage(page));
             renderRoomPageCards();
             renderRoomMappingSummary();
         });
@@ -211,21 +254,19 @@ function renderRoomPageCards() {
 function getConciseDrawingIdentification(rawText) {
     const text = String(rawText || "").replace(/\s+/g, " ").trim();
     if (!text) return { room: "Room not identified", categorySku: "Category / SKU not identified" };
-    const roomNames = getProjectRoomNames();
     const normalizedText = normalizeRoomMapName(text);
+    const roomNames = getProjectRoomNames();
     let room = roomNames.find(name => normalizedText.includes(normalizeRoomMapName(name)));
     if (!room) {
         const bed = normalizedText.match(/\bbed(?:room)?\s*[- ]?0?(\d+)\b/);
         if (bed) room = `Bedroom-${bed[1]}`;
     }
-    const categoryTerms = ["Civil", "Electrical", "Plumbing", "Painting", "Carpentry", "False Ceiling", "Flooring", "Lighting"];
+    const categoryTerms = ["Civil", "Electrical", "Plumbing", "Painting", "Carpentry", "False Ceiling", "Flooring", "Lighting", "Demolition", "Wall Finishes"];
     const category = categoryTerms.find(term => new RegExp(`\\b${term.replace(/ /g, "\\s+")}\\b`, "i").test(text));
-    const skuMatch = text.match(/\bSKU\s*[:：-]\s*([^|;]{2,90})/i) || text.match(/\b(?:ITEM|DESCRIPTION)\s*[:：-]\s*([^|;]{2,90})/i);
-    const sku = skuMatch ? skuMatch[1].trim() : "";
-    return {
-        room: room || "Room not identified",
-        categorySku: [category, sku].filter(Boolean).join(" · ") || "Category / SKU not identified"
-    };
+    const skuMatch = text.match(/\bSKU\s*[:：-]\s*([^|;]{2,90})/i) ||
+        text.match(/\b(?:ITEM NAME|ITEM|DESCRIPTION)\s*[:：-]\s*([^|;]{2,90})/i);
+    const sku = skuMatch ? skuMatch[1].trim().slice(0, 90) : "";
+    return { room: room || "Room not identified", categorySku: [category, sku].filter(Boolean).join(" · ") || "Category / SKU not identified" };
 }
 
 function suggestRoomPages() {
@@ -469,6 +510,7 @@ document.addEventListener("DOMContentLoaded", () => {
         renderSiteReferenceForSelectedRoom();
     });
     document.getElementById("suggestRoomPagesBtn")?.addEventListener("click", suggestRoomPages);
+    document.getElementById("roomPageSearch")?.addEventListener("input", renderRoomPageCards);
     document.getElementById("mapAllRoomsMode")?.addEventListener("click", () => setRoomMappingMode("all"));
     document.getElementById("oneRoomMode")?.addEventListener("click", () => setRoomMappingMode("single"));
     document.getElementById("nextMappingRoomBtn")?.addEventListener("click", moveToNextMappingRoom);

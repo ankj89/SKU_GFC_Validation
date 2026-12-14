@@ -290,13 +290,20 @@ console.log(
 );
 
 document
-.getElementById(
-    "validationSection"
-)
-.classList
-.remove(
-    "hidden"
-);
+.getElementById("roomConfigSection")
+?.classList.remove("hidden");
+
+if (typeof initializeRoomConfiguration === "function") {
+    initializeRoomConfiguration();
+}
+
+document
+.getElementById("projectSetupSection")
+?.classList.add("hidden");
+
+document
+.getElementById("boqReviewSection")
+?.classList.add("hidden");
 
 alert(
     "Project Master Saved"

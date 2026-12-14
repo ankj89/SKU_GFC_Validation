@@ -487,7 +487,8 @@ function evaluateRoomMatch(
 
 function scoreGFCPage(
     page,
-    currentSKU
+    currentSKU,
+    roomIsManuallyMapped = false
 ){
 
     if(
@@ -509,11 +510,17 @@ function scoreGFCPage(
     }
 
 
-    const roomResult =
+    const detectedRoomResult =
         evaluateRoomMatch(
             page,
             currentSKU.room
         );
+
+    // A QS-confirmed room mapping is stronger evidence than missing
+    // room text on a shared/full-home drawing page.
+    const roomResult = roomIsManuallyMapped
+        ? { ...detectedRoomResult, exact: true, weak: false, conflict: false, manuallyMapped: true }
+        : detectedRoomResult;
 
 
     const sku =
@@ -537,7 +544,7 @@ function scoreGFCPage(
         score += 35;
 
         reasons.push(
-            "Exact room"
+            roomResult.manuallyMapped ? "QS-mapped to room" : "Exact room"
         );
 
     }
@@ -783,7 +790,8 @@ function scoreGFCPage(
 // ============================================================
 
 function searchGFCForSKU(
-    currentSKU
+    currentSKU,
+    allowedPageNumbers = null
 ){
 
     if(
@@ -799,13 +807,19 @@ function searchGFCForSKU(
     const results = [];
 
 
+    const allowed = Array.isArray(allowedPageNumbers) && allowedPageNumbers.length
+        ? new Set(allowedPageNumbers.map(Number))
+        : null;
+
     getGFCPageIndex()
+        .filter(page => !allowed || allowed.has(Number(page.page)))
         .forEach(page => {
 
             const result =
                 scoreGFCPage(
                     page,
-                    currentSKU
+                    currentSKU,
+                    Boolean(allowed)
                 );
 
 
@@ -839,12 +853,14 @@ function searchGFCForSKU(
 // ============================================================
 
 function findBestGFCPage(
-    currentSKU
+    currentSKU,
+    allowedPageNumbers = null
 ){
 
     const results =
         searchGFCForSKU(
-            currentSKU
+            currentSKU,
+            allowedPageNumbers
         );
 
 

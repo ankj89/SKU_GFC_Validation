@@ -13,7 +13,7 @@
     </title>
 
     <link rel="stylesheet"
-          href="style.css">
+          href="css/style.css">
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
@@ -30,12 +30,18 @@
     </h1>
 
 </header>
+<nav class="workflow-nav" aria-label="Validation workflow">
+  <button type="button" class="workflow-step active" data-workflow-step="project">1 · Project Setup & BOQ</button>
+  <button type="button" class="workflow-step" data-workflow-step="room">2 · Room Configuration</button>
+  <button type="button" class="workflow-step" data-workflow-step="validation">3 · GFC Validation</button>
+  <button type="button" class="workflow-step" data-workflow-step="reports">4 · Reports</button>
+</nav>
 
 <!-- ===================================== -->
 <!-- PROJECT SETUP -->
 <!-- ===================================== -->
 
-<section class="setup-section">
+<section class="setup-section" id="projectSetupSection">
 
     <div class="card">
 
@@ -50,6 +56,12 @@
         <input
             type="text"
             id="gfcIdInput">
+
+  <div class="fetch-project-row">
+    <div><label for="rfvIdInput">Fetch by RFV ID (optional)</label><input id="rfvIdInput" type="text" placeholder="Enter RFV ID"></div>
+    <div><label for="orderIdInput">Or Order ID (optional)</label><input id="orderIdInput" type="text" placeholder="Enter Order ID"></div>
+    <button type="button" id="fetchProjectBtn" class="secondary-btn">Fetch project</button>
+  </div>
 
   <h3>Upload converted RFV Excel file</h3>
 
@@ -174,6 +186,32 @@
 </section>
 
 <!-- ===================================== -->
+<!-- ROOM CONFIGURATION + SITE REFERENCES -->
+<!-- ===================================== -->
+<section id="roomConfigSection" class="card hidden room-config-section">
+  <div class="section-heading">
+    <div><h2>Room Configuration & Site Reference</h2><p>Map each room to all relevant GFC pages. The same page can be mapped to multiple rooms.</p></div>
+    <span id="roomMappingSummary" class="mapping-summary">No rooms mapped</span>
+  </div>
+  <div class="room-config-grid">
+    <div class="room-config-main">
+      <div class="row-between"><label for="roomMappingSelect"><b>Select room</b></label><button type="button" id="suggestRoomPagesBtn" class="secondary-btn">Suggest pages</button></div>
+      <select id="roomMappingSelect" class="room-select"></select>
+      <h3 id="roomPageMappingTitle">Upload the GFC drawing PDF to start mapping</h3>
+      <div id="roomPageCards" class="room-page-grid"><div class="empty-state">Upload the GFC PDF below. Page numbers and extracted text will appear here for room-wise mapping.</div></div>
+      <div class="mapped-page-summary"><b>Mapped pages for selected room</b><div id="roomMappedTags" class="mapping-tags"><span class="muted-note">No pages mapped yet.</span></div></div>
+    </div>
+    <aside class="room-config-side">
+      <div class="upload-card"><h3>GFC Drawing PDF</h3><input type="file" id="gfcPdfInput" accept=".pdf,application/pdf"><p class="muted-note">Upload the complete GFC drawing set. The original PDF viewer and page indexer use this same file.</p></div>
+      <div class="upload-card"><h3>Site Validation Report PDF</h3><input type="file" id="siteReportInput" accept=".pdf,application/pdf"><p class="muted-note">Selectable PDF text is extracted page-wise and displayed against matching room names.</p><div id="siteReportStatus" class="file-status">No site report uploaded.</div></div>
+      <div class="upload-card"><h3>Site photographs</h3><label for="sitePhotosInput" class="upload-button">＋ Upload selected-room photographs</label><input type="file" id="sitePhotosInput" accept="image/*" multiple><p class="muted-note">Photographs are attached to the currently selected room.</p><div id="sitePhotosGallery" class="site-photo-grid"></div></div>
+      <div id="roomMappingSaveMsg" class="file-status"></div>
+    </aside>
+  </div>
+  <div class="room-config-footer"><button type="button" id="backToProjectBtn" class="secondary-btn">← Back to Project Master</button><button type="button" id="continueToValidationBtn" class="primary-btn">Continue to GFC Validation →</button></div>
+</section>
+
+<!-- ===================================== -->
 <!-- VALIDATION SCREEN -->
 <!-- ===================================== -->
 
@@ -212,6 +250,7 @@
             </span>
 
             <button id="nextPageBtn">Next</button>
+            <button type="button" id="openDrawingFocusBtn" class="focus-drawing-btn">Expand drawing</button>
 
         </div>
 
@@ -230,16 +269,11 @@
 
 </div>
 
-        <div class="upload-area">
-
-            <label>Upload GFC PDF</label>
-
-            <input
-                type="file"
-                id="gfcPdfInput"
-                accept=".pdf">
-
-        </div>
+        <section class="validation-site-reference">
+          <h3>Site reference – <span id="siteReferenceRoomName">—</span></h3>
+          <div class="site-reference-block"><h4>Site report insights</h4><div id="validationSiteReportInsights"><span class="muted-note">No site report uploaded.</span></div></div>
+          <div class="site-reference-block"><h4>Site photographs</h4><div id="validationSitePhotos" class="site-photo-grid"></div></div>
+        </section>
 
     </div>
 
@@ -469,7 +503,8 @@
 <!-- ===================================== -->
 
 <section
-    class="report-section">
+    id="reportsSection"
+    class="report-section hidden">
 
     <h2>
         Reports
@@ -496,28 +531,37 @@
 
 </section>
 
-<script src="checklistConfig.js"></script>
-<script src="boqPdfImporter.js"></script>
-<script src="projectFetcher.js"></script>
-<script src="projectMasterBuilder.js"></script>
+<div id="sitePhotoModal" class="site-photo-modal hidden">
+  <div class="site-photo-modal-inner">
+    <div class="site-photo-modal-header"><b id="sitePhotoModalTitle">Site photograph</b><button type="button" id="closeSitePhotoModal">Close ✕</button></div>
+    <div class="site-photo-modal-body"><img id="sitePhotoModalImage" alt="Site photograph"></div>
+  </div>
+</div>
 
-<script src="checklistEngine.js"></script>
+<script src="js/checklistConfig.js"></script>
+<script src="js/categoryMapping.js"></script>
+<script src="js/boqPdfImporter.js"></script>
+<script src="js/projectFetcher.js"></script>
+<script src="js/projectMasterBuilder.js"></script>
 
-<script src="validationStore.js"></script>
+<script src="js/checklistEngine.js"></script>
 
-<script src="drawingKnowledge.js"></script>
+<script src="js/validationStore.js"></script>
 
-<script src="gfcPageIndexer.js"></script>
+<script src="js/drawingKnowledge.js"></script>
 
-<script src="gfcPageLookup.js"></script>
+<script src="js/gfcPageIndexer.js"></script>
 
-<script src="pdfViewer.js"></script>
+<script src="js/gfcPageLookup.js"></script>
 
-<script src="reportGenerator.js"></script>
+<script src="js/pdfViewer.js"></script>
 
-<script src="excelExport.js"></script>
+<script src="js/reportGenerator.js"></script>
 
-<script src="app.js"></script>
+<script src="js/excelExport.js"></script>
+
+<script src="js/app.js"></script>
+<script src="js/roomSiteIntegration.js"></script>
 
 <div id="jumpModal" class="jump-modal hidden">
 

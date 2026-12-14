@@ -116,6 +116,10 @@ async function loadQueueItem(index){
 
     updateQueueNavigator();
 
+    if (typeof renderSiteReferenceForCurrentRoom === "function") {
+        renderSiteReferenceForCurrentRoom();
+    }
+
 }
 function openJumpModal(){
 
@@ -348,15 +352,24 @@ async function applyPrediction(){
     // 1. PREVIOUSLY LEARNED ROOM + SKU
     // =====================================
 
+    const mappedPages =
+        typeof getMappedPagesForRoom === "function"
+            ? getMappedPagesForRoom(currentSKU.room)
+            : [];
+
     const learned =
         predictDrawing(
             currentSKU
         );
 
+    const learnedPageAllowed =
+        !mappedPages.length ||
+        mappedPages.includes(Number(learned?.page));
 
     if(
         learned &&
-        learned.page
+        learned.page &&
+        learnedPageAllowed
     ){
 
         document
@@ -409,7 +422,8 @@ async function applyPrediction(){
 
     const result =
         findBestGFCPage(
-            currentSKU
+            currentSKU,
+            mappedPages.length ? mappedPages : null
         );
 
 

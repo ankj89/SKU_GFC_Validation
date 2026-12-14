@@ -82,11 +82,16 @@ await buildGFCPageIndex(
 );
 
 
+
+
 // =====================================================
 // GENERATE THUMBNAILS
 // =====================================================
 
-generateThumbnails();
+await generateThumbnails();
+        document.dispatchEvent(new CustomEvent("gfc-pdf-index-ready", {
+            detail: { totalPages: pdfDocument.numPages }
+        }));
         currentPageNumber = 1;
 
         updatePageIndicators();
@@ -370,11 +375,14 @@ function clearValidationForm() {
         extraItemsContainer.innerHTML = "";
 
     }
-selectedSkuBasket = [];
-selectedCategoryBasket = [];
-
-renderSelectedSKUs();
-renderSelectedCategories();
+// This version of the validation UI has no separate SKU basket.
+// Keep the existing category basket reset and checklist rendering.
+if (typeof selectedCategoryBasket !== "undefined") {
+    selectedCategoryBasket = [];
+}
+if (typeof renderSelectedCategories === "function") {
+    renderSelectedCategories();
+}
 
 
 }

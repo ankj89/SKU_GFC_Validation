@@ -1701,3 +1701,39 @@ header h1{
 @media(max-width:760px) {
     .project-reference-grid { grid-template-columns:1fr; }
 }
+
+
+/* Hover enlargement for room-mapping GFC page cards. */
+.room-page-card-wrap {
+    position:relative;
+    z-index:0;
+}
+.room-page-card-wrap:hover,
+.room-page-card-wrap:focus-within {
+    z-index:30;
+}
+.room-page-card {
+    position:relative;
+}
+.room-page-thumb {
+    position:relative;
+    transform-origin:center center;
+    transition:transform .16s ease, box-shadow .16s ease;
+    z-index:1;
+}
+.room-page-card:hover .room-page-thumb,
+.room-page-card:focus-visible .room-page-thumb {
+    transform:scale(1.85);
+    z-index:40;
+    background:#fff;
+    box-shadow:0 10px 28px rgba(18,35,65,.28);
+    border:2px solid #2458d8;
+    border-radius:9px;
+}
+.room-page-card:hover .room-page-thumb canvas,
+.room-page-card:focus-visible .room-page-thumb canvas {
+    max-height:230px;
+}
+@media (hover:none) {
+    .room-page-card:hover .room-page-thumb { transform:none; }
+}

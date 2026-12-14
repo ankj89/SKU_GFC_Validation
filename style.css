@@ -1458,192 +1458,447 @@ header h1{
 #prevPageBtn:disabled,#nextPageBtn:disabled{opacity:.35;cursor:not-allowed}
 @media(max-width:900px){.sku-validation-card .validation-top{grid-template-columns:1fr}}
 @media(max-width:600px){.sku-validation-card{padding:14px}.sku-validation-card .drawing-info-grid{grid-template-columns:1fr}}
-/* Room mapping: fixed right-side preview and photo areas; no floating hover overlay. */
-.room-config-side{
+
+/* Room-based mapping and validation navigation */
+.room-mapping-mode{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.room-mapping-mode .active{background:#2457d6;color:#fff}
+.validation-room-sidebar{background:#fff;border:1px solid #dce2ea;border-radius:10px;padding:14px;min-width:0;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.validation-room-sidebar h3{font-size:17px;margin-bottom:8px;color:#182235}
+.validation-room-sidebar h4{font-size:14px;margin:16px 0 9px;color:#344054}
+.validation-project-id{font-size:12px;color:#667085;overflow-wrap:anywhere}
+.validation-room-list{display:flex;flex-direction:column;gap:8px}
+.validation-room-item{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:11px 10px;border:1px solid #d8e0eb;border-radius:9px;background:#fff;text-align:left;cursor:pointer;color:#182235}
+.validation-room-item.active{border:2px solid #2457d6;background:#edf2ff;padding:10px 9px}
+.validation-room-item .room-count{font-size:11px;color:#667085;white-space:nowrap}
+.validation-room-item .room-done{display:block;font-size:10px;color:#16804a;margin-top:3px}
+.validation-room-item:disabled{opacity:.55;cursor:not-allowed}
+.workspace{grid-template-columns:minmax(170px,220px) minmax(0,1.35fr) minmax(390px,1fr)!important;gap:14px!important}
+.current-summary .summary-sku{font-weight:700;font-size:18px;margin:4px 0 8px}
+.current-summary .summary-info{font-weight:700;margin:6px 0}
+.current-summary .summary-description{color:#667085;line-height:1.45;margin-top:5px}
+.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.room-page-text{font-size:11px;line-height:1.35;color:#68758a;max-height:45px;overflow:hidden}
+@media(max-width:1250px){.workspace{grid-template-columns:180px minmax(0,1fr)!important}.validation-room-sidebar{grid-column:1/-1;position:static;max-height:none}.validation-room-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
+@media(max-width:900px){.workspace{grid-template-columns:1fr!important}.validation-room-sidebar{grid-column:auto}}
+
+
+/* =========================================================
+   DEC-14 LAYOUT REFINEMENTS
+   ========================================================= */
+.thumbnail-source-only { display:none !important; }
+.pdf-body { display:block; min-width:0; }
+.pdf-scroll-container { width:100%; min-width:0; }
+#pdfCanvas { max-width:100%; height:auto; }
+
+.validation-workspace {
     display:grid;
-    grid-template-columns:minmax(0,1fr);
-    grid-auto-rows:auto;
-    align-content:start;
+    grid-template-rows:auto auto;
     gap:12px;
-    min-width:0;
+    height:auto;
+    min-height:0;
+    align-content:start;
 }
-.room-gfc-preview-panel,
-.room-site-photos-card{
+.validation-details-row {
+    display:grid;
+    grid-template-columns:minmax(220px, .72fr) minmax(0, 1.55fr);
+    gap:12px;
+    align-items:stretch;
+}
+.validation-details-row .current-panel,
+.validation-details-row .sku-validation-card {
     min-width:0;
-    min-height:320px;
-    height:clamp(320px, 38vw, 440px);
-    border:1px solid #d8e0eb;
-    border-radius:11px;
-    background:#fff;
-    padding:12px;
+    margin:0;
+}
+.validation-details-row .current-panel {
     display:flex;
     flex-direction:column;
-    overflow:hidden;
 }
-.room-gfc-preview-heading{
-    display:flex;
-    align-items:flex-start;
-    justify-content:space-between;
-    gap:8px;
-    margin-bottom:8px;
-}
-.room-gfc-preview-heading h3{margin:0 0 4px;font-size:15px;color:#26354e}
-.room-gfc-preview-heading p{margin:0;font-size:11px;line-height:1.35;color:#667085}
-.room-gfc-preview-badge{font-size:10px;font-weight:700;color:#2457d6;background:#eaf0ff;border-radius:20px;padding:4px 7px;white-space:nowrap}
-.room-gfc-preview-canvas-wrap{
-    flex:1;
-    min-height:0;
-    display:flex;
-    align-items:center;
-    justify-content:center;
+.validation-details-row .current-summary { flex:1; overflow-wrap:anywhere; }
+.validation-details-row .summary-description {
+    white-space:pre-line;
+    max-height:240px;
     overflow:auto;
-    border-radius:7px;
-    background:#f1f3f6;
-    padding:8px;
+    font-size:14px;
+    line-height:1.45;
 }
-.room-gfc-preview-canvas-wrap canvas{
-    display:block;
-    max-width:100%;
-    max-height:100%;
-    object-fit:contain;
+.validation-details-row .summary-info { font-weight:700; margin-bottom:10px; }
+.validation-details-row .current-panel hr { display:none; }
+.validation-details-row .sku-validation-card { padding:16px; }
+.validation-details-row .sku-validation-subtitle { margin-bottom:12px; }
+
+.category-panel {
+    display:flex;
+    flex-direction:column;
+    height:auto;
+    min-height:0;
+    margin-top:14px;
+    padding:16px;
     background:#fff;
-    box-shadow:0 1px 5px rgba(16,24,40,.14);
+    border:1px solid #d9e0ea;
+    border-radius:12px;
 }
-.room-site-photos-card{overflow:auto}
-.room-site-photos-card #sitePhotosGallery{flex:1;align-content:start;overflow:auto;min-height:0}
-.room-page-card{position:relative}
-@media(max-width:1100px){
-    .room-gfc-preview-panel,.room-site-photos-card{height:360px;min-height:300px}
+.category-panel h2 { margin-bottom:10px; }
+.category-panel #categorySearch { margin-bottom:6px; }
+.category-panel #categoryDropdown {
+    height:94px;
+    margin:6px 0 10px;
+    font-size:14px;
 }
-@media(max-width:650px){
-    .room-gfc-preview-panel,.room-site-photos-card{height:320px;min-height:280px}
+#selectedCategoryContainer {
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    margin:4px 0;
+}
+#checklistContainer {
+    flex:initial;
+    max-height:min(52vh,560px);
+    overflow-y:auto;
+    border:1px solid #e1e6ee;
+    border-radius:8px;
+}
+.category-block {
+    margin:0;
+    border:0;
+    border-bottom:1px solid #e4e9f0;
+    border-radius:0;
+}
+.category-header {
+    position:sticky;
+    top:0;
+    z-index:1;
+    padding:8px 12px;
+    font-size:14px;
+}
+.checklist-item {
+    display:grid;
+    grid-template-columns:minmax(180px,1.2fr) minmax(190px,1fr) minmax(140px,.9fr);
+    align-items:center;
+    gap:10px;
+    padding:8px 12px;
+}
+.checklist-title { margin:0; font-size:13px; line-height:1.35; }
+.status-group {
+    display:flex;
+    gap:10px;
+    align-items:center;
+    margin:0;
+    flex-wrap:wrap;
+}
+.status-group label {
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    margin:0;
+    font-size:12px;
+}
+.status-group input { width:auto !important; height:auto !important; margin:0; }
+.item-remark {
+    min-height:34px;
+    height:34px;
+    resize:vertical;
+    padding:6px 8px !important;
+    font-size:12px;
+}
+#overallRemarks {
+    min-height:58px;
+    height:58px;
+    margin-top:10px;
+    resize:vertical;
+    font-size:13px;
+}
+#saveValidationBtn {
+    margin-top:10px;
+    padding:11px 14px;
+    position:sticky;
+    bottom:0;
+    z-index:2;
 }
 
+/* Searchable, responsive page catalogue and explicit full-home mapping. */
+.room-page-tools { display:flex; align-items:center; gap:10px; margin:10px 0; }
+.room-page-tools input {
+    flex:1; min-width:180px; padding:10px 12px;
+    border:1px solid #d5deeb; border-radius:8px;
+}
+.room-page-grid {
+    grid-template-columns:repeat(auto-fill,minmax(190px,1fr));
+    max-height:66vh;
+    overflow-y:auto;
+    align-content:start;
+    padding:2px 4px 8px 0;
+}
+.room-page-card-wrap { min-width:0; display:flex; flex-direction:column; gap:5px; }
+.room-page-card { width:100%; min-width:0; }
+.room-page-card .room-page-text {
+    display:block; white-space:normal; overflow-wrap:anywhere;
+    font-size:12px; line-height:1.35;
+}
+.room-page-card .room-page-thumb { height:92px; }
+.room-page-card .room-page-thumb canvas {
+    max-width:100%; max-height:88px; object-fit:contain;
+}
+.full-home-toggle {
+    border:1px solid #d6dfed; border-radius:7px;
+    background:#f7f9fc; color:#33435d;
+    padding:7px 8px; font-size:11px; line-height:1.25;
+    cursor:pointer; text-align:left;
+}
+.full-home-toggle.active {
+    border-color:#2458d8; background:#eaf0ff;
+    color:#1746b2; font-weight:700;
+}
+.room-page-card.full-home { border-color:#2458d8; background:#f2f6ff; }
+
+@media (max-width:1250px) {
+    .validation-details-row { grid-template-columns:1fr; }
+    .checklist-item { grid-template-columns:minmax(160px,1fr) minmax(180px,1fr); }
+    .checklist-item .item-remark { grid-column:1 / -1; }
+}
+@media (max-width:760px) {
+    .room-page-tools { flex-direction:column; align-items:stretch; }
+    .room-page-grid { grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
+    .checklist-item { grid-template-columns:1fr; }
+    .checklist-item .item-remark { grid-column:auto; }
+}
+
+
+/* Remarks fields: always begin at the true left text origin. */
+.category-panel textarea,
+.category-panel .item-remark {
+    text-indent: 0 !important;
+    padding-left: 9px !important;
+    white-space: pre-wrap;
+    direction: ltr;
+}
+
+
+/* Project-level reference documents live with the BOQ uploads. */
+.project-reference-uploads {
+    margin-top:18px;
+    padding-top:14px;
+    border-top:1px solid #e3e8f0;
+}
+.project-reference-uploads > h3 {
+    margin:0 0 10px;
+}
+.project-reference-grid {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:12px;
+}
+.project-reference-grid .upload-card {
+    min-width:0;
+    margin:0;
+    padding:14px;
+    border:1px dashed #c8d4e4;
+    border-radius:10px;
+    background:#fbfcfe;
+}
+.project-reference-grid .upload-card h3 { margin:0 0 8px; }
+.project-reference-grid input[type="file"] { max-width:100%; }
+.project-reference-grid .muted-note { margin:7px 0 0; }
+@media(max-width:760px) {
+    .project-reference-grid { grid-template-columns:1fr; }
+}
+
+
+/* Hover enlargement for room-mapping GFC page cards. */
+.room-page-card-wrap {
+    position:relative;
+    z-index:0;
+}
+.room-page-card-wrap:hover,
+.room-page-card-wrap:focus-within {
+    z-index:30;
+}
+.room-page-card {
+    position:relative;
+}
+.room-page-thumb {
+    position:relative;
+    transform-origin:center center;
+    transition:transform .16s ease, box-shadow .16s ease;
+    z-index:1;
+}
+.room-page-card:hover .room-page-thumb,
+.room-page-card:focus-visible .room-page-thumb {
+    transform:scale(1.85);
+    z-index:40;
+    background:#fff;
+    box-shadow:0 10px 28px rgba(18,35,65,.28);
+    border:2px solid #2458d8;
+    border-radius:9px;
+}
+.room-page-card:hover .room-page-thumb canvas,
+.room-page-card:focus-visible .room-page-thumb canvas {
+    max-height:230px;
+}
+@media (hover:none) {
+    .room-page-card:hover .room-page-thumb { transform:none; }
+}
+
+
+/* High-resolution PDF page hover preview */
+.room-page-card-wrap { position:relative; }
+.room-page-card:hover .room-page-thumb,
+.room-page-card:focus-visible .room-page-thumb {
+    transform:none !important;
+    box-shadow:none !important;
+    border:0 !important;
+    z-index:auto !important;
+}
+.room-page-hover-preview {
+    display:none;
+    position:fixed;
+    z-index:99999;
+    width:min(570px, calc(100vw - 24px));
+    max-height:min(455px, calc(100vh - 24px));
+    overflow:hidden;
+    padding:10px;
+    background:#fff;
+    border:2px solid #2458d8;
+    border-radius:12px;
+    box-shadow:0 16px 48px rgba(15,28,55,.34);
+    pointer-events:none;
+}
+.room-page-hover-preview.visible { display:block; }
+.room-page-hover-title {
+    font-weight:700;
+    color:#1c3154;
+    font-size:13px;
+    margin:0 0 7px;
+}
+.room-page-hover-preview canvas {
+    display:block;
+    width:100%;
+    height:auto;
+    max-height:405px;
+    object-fit:contain;
+    background:#f5f6f8;
+}
+.site-insight {
+    border:1px solid #dce3ef;
+    border-radius:8px;
+    padding:10px 12px;
+    margin:7px 0;
+    background:#fff;
+}
+.site-insight > p { margin:0 0 7px; }
+.site-insight-meta {
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px 18px;
+    color:#52627c;
+    font-size:12px;
+}
+.site-insight-remarks { margin-top:6px !important; font-size:12px; }
+.site-insight small { display:block; margin-top:6px; color:#78849a; }
+
+
+.boq-pdf-metadata {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(180px,1fr));
+    gap:12px;
+    margin:12px 0;
+}
+.boq-pdf-metadata > div { display:flex; flex-direction:column; gap:5px; }
+.boq-pdf-metadata label { font-weight:600; }
+.boq-pdf-metadata input {
+    width:100%;
+    box-sizing:border-box;
+    padding:10px 12px;
+    border:1px solid #cfd8e6;
+    border-radius:8px;
+}
+@media(max-width:650px) {
+    .boq-pdf-metadata { grid-template-columns:1fr; }
+}
+
+
 /* ============================================================
-   GFC VALIDATION WORKSPACE — TARGETED LAYOUT REPAIR
-   Keep the existing application markup and behaviour unchanged.
-   The workspace contains three direct panels: room list, PDF,
-   and validation controls. Earlier broad .workspace rules were
-   overriding the intended three-column layout.
+   RESTORE ORIGINAL LEFT ROOM NAVIGATION + THREE-PANEL VALIDATION
    ============================================================ */
 #validationSection > .workspace {
     display: grid !important;
-    grid-template-columns: minmax(150px, 170px) minmax(0, 1.2fr) minmax(0, 1fr) !important;
-    grid-template-rows: minmax(0, 1fr) !important;
-    align-items: start !important;
+    grid-template-columns: 172px minmax(0, 1.2fr) minmax(390px, 1fr) !important;
     gap: 12px !important;
+    align-items: start !important;
     width: 100%;
 }
-
 #validationSection > .workspace > .validation-room-sidebar {
-    grid-column: 1;
-    grid-row: 1;
+    display: block !important;
+    grid-column: 1 !important;
+    grid-row: 1 !important;
     min-width: 0;
-    max-height: calc(100vh - 150px);
-    overflow: auto;
+    max-height: calc(100vh - 145px);
+    overflow-y: auto;
     position: sticky;
-    top: 12px;
+    top: 10px;
 }
-
 #validationSection > .workspace > .pdf-panel {
-    grid-column: 2;
-    grid-row: 1;
-    width: 100%;
+    grid-column: 2 !important;
+    grid-row: 1 !important;
     min-width: 0;
-    max-width: none;
+    width: 100%;
+    height: auto !important;
+    min-height: 0;
     position: relative !important;
     top: auto !important;
-    height: auto !important;
-    min-height: 0;
     overflow: visible !important;
 }
-
-#validationSection .pdf-body {
-    width: 100%;
-    height: min(66vh, 760px);
-    min-height: 420px;
-    flex: none !important;
-}
-
-#validationSection .pdf-scroll-container {
-    min-width: 0;
-    min-height: 0;
-}
-
-#validationSection #pdfCanvas {
-    max-width: 100%;
-    height: auto;
-    object-fit: contain;
-}
-
-#validationSection .validation-site-reference {
-    width: 100%;
-    min-width: 0;
-    margin-top: 12px;
-}
-
 #validationSection > .workspace > .validation-workspace {
-    grid-column: 3;
-    grid-row: 1;
-    width: 100%;
+    grid-column: 3 !important;
+    grid-row: 1 !important;
     min-width: 0;
+    width: 100%;
     height: auto !important;
-    min-height: 0 !important;
-    max-height: calc(100vh - 150px);
-    overflow: auto;
+    max-height: calc(100vh - 145px);
+    overflow-y: auto;
+    display: grid;
     grid-template-rows: auto auto !important;
     align-content: start;
     gap: 12px;
 }
-
+#validationSection .pdf-body {
+    display: block;
+    width: 100%;
+    height: min(66vh, 760px);
+    min-height: 420px;
+}
+#validationSection .pdf-scroll-container { width: 100%; min-width: 0; height: 100%; }
+#validationSection #pdfCanvas { max-width: 100%; height: auto; object-fit: contain; }
 #validationSection .validation-details-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
     gap: 12px;
     align-items: start;
 }
-
 #validationSection .current-panel,
 #validationSection .sku-validation-card,
-#validationSection .category-panel {
-    min-width: 0;
-}
-
-#validationSection .sku-validation-card {
-    margin: 0;
-    padding: 14px;
-}
-
-#validationSection .category-panel {
-    margin-top: 0;
-}
-
+#validationSection .category-panel { min-width: 0; }
+#validationSection .sku-validation-card { margin: 0; padding: 14px; }
+#validationSection .category-panel { margin-top: 0; }
+.validation-room-item .room-name { display: block; overflow-wrap: anywhere; }
+.validation-room-item .room-name-wrap { min-width: 0; }
 @media (max-width: 1250px) and (min-width: 901px) {
     #validationSection > .workspace {
-        grid-template-columns: 145px minmax(0, 1.05fr) minmax(0, 1fr) !important;
-        gap: 9px !important;
+        grid-template-columns: 150px minmax(0, 1.05fr) minmax(330px, 1fr) !important;
+        gap: 8px !important;
     }
-    #validationSection .validation-details-row {
-        grid-template-columns: minmax(0, 1fr);
-    }
+    #validationSection .validation-details-row { grid-template-columns: 1fr; }
 }
-
 @media (max-width: 900px) {
-    #validationSection > .workspace {
-        grid-template-columns: minmax(0, 1fr) !important;
-        grid-template-rows: auto !important;
-    }
+    #validationSection > .workspace { grid-template-columns: minmax(0, 1fr) !important; }
     #validationSection > .workspace > .validation-room-sidebar,
     #validationSection > .workspace > .pdf-panel,
     #validationSection > .workspace > .validation-workspace {
-        grid-column: 1;
-        grid-row: auto;
+        grid-column: 1 !important;
+        grid-row: auto !important;
         position: static;
         max-height: none;
         overflow: visible;
     }
-    #validationSection .pdf-body {
-        height: 65vh;
-        min-height: 360px;
-    }
+    #validationSection .validation-details-row { grid-template-columns: 1fr; }
+    #validationSection .pdf-body { height: 65vh; min-height: 360px; }
 }

@@ -9,8 +9,6 @@ let siteReportChunks = [];
 let siteReportFileName = "";
 let roomSitePhotos = {};
 let activeSitePhotoUrls = [];
-let activeRoomPreviewPage = null;
-let roomPreviewRenderToken = 0;
 
 function roomMappingStorageKey() {
     const projectId = document.getElementById("gfcIdInput")?.value?.trim() || "unsaved-project";
@@ -20,7 +18,25 @@ function roomMappingStorageKey() {
 function getMappedPagesForRoom(roomName) {
     const key = normalizeRoomMapName(roomName);
     const entry = roomPageMappings[key] || roomPageMappings[roomName] || [];
+    const fullHome = roomPageMappings["full home"] || roomPageMappings["FULL HOME"] || [];
+    return [...new Set([...(entry || []).map(Number), ...fullHome.map(Number)].filter(n => n > 0))].sort((a,b) => a-b);
+}
+
+function getFullHomePages() {
+    const entry = roomPageMappings["full home"] || roomPageMappings["FULL HOME"] || [];
     return [...new Set((entry || []).map(Number).filter(n => n > 0))].sort((a,b) => a-b);
+}
+function isFullHomePage(pageNumber) {
+    return getFullHomePages().includes(Number(pageNumber));
+}
+function setFullHomePage(pageNumber, enabled) {
+    const page = Number(pageNumber);
+    const pages = new Set(getFullHomePages());
+    if (enabled) pages.add(page); else pages.delete(page);
+    roomPageMappings["full home"] = [...pages].sort((a,b) => a-b);
+    // Keep full-home mapping separate; room page lookup unions it in.
+    // This preserves any independent room-level mapping if the QS later unmarks it.
+    saveRoomMappings();
 }
 
 
@@ -162,28 +178,45 @@ function getSelectedMappingRoom() {
 }
 
 function renderRoomPageCards() {
-    ensureRoomGfcPreviewPanel();
     const container = document.getElementById("roomPageCards");
     const title = document.getElementById("roomPageMappingTitle");
     if (!container) return;
     const room = getSelectedMappingRoom();
     if (title) title.textContent = room ? `Select GFC pages for ${room}` : "Upload the GFC drawing PDF to start mapping";
     if (!isGFCPageIndexReady()) {
-        container.innerHTML = '<div class="empty-state">Upload the GFC PDF below. Page text and page numbers will appear here for room-wise mapping.</div>';
+        container.innerHTML = '<div class="empty-state">Upload the GFC PDF below. Page numbers and page text will appear here for room-wise mapping.</div>';
         renderRoomMappingSummary();
         return;
     }
     const pages = getGFCPageIndex();
     const mapped = new Set(getMappedPagesForRoom(room));
-    container.innerHTML = pages.map(page => {
-        const selected = mapped.has(Number(page.page));
-        const snippet = (page.text || "No selectable text extracted from this page.").slice(0, 210);
-        return `<button type="button" class="room-page-card ${selected ? "selected" : ""}" data-room-page="${page.page}" aria-pressed="${selected}">
-            <span class="room-page-top"><b>Page ${page.page}</b><span>${selected ? "Mapped" : "＋ Map page"}</span></span>
-            <span class="room-page-thumb" data-thumb-page="${page.page}"></span>
-            <span class="room-page-text">${escapeRoomHtml(snippet)}</span>
-        </button>`;
-    }).join("");
+    const search = (document.getElementById("roomPageSearch")?.value || "").trim().toLowerCase();
+    const filtered = pages.filter(page => {
+        const identified = getConciseDrawingIdentification(page.text || "");
+        const haystack = `page ${page.page} ${page.text || ""} ${identified.room} ${identified.categorySku}`.toLowerCase();
+        return !search || haystack.includes(search);
+    });
+    const count = document.getElementById("roomPageFilterCount");
+    if (count) count.textContent = search ? `${filtered.length} of ${pages.length} pages` : `${pages.length} pages`;
+    container.innerHTML = filtered.map(page => {
+        const pageNo = Number(page.page);
+        const selected = mapped.has(pageNo);
+        const fullHome = isFullHomePage(pageNo);
+        const identified = getConciseDrawingIdentification(page.text || "");
+        const roomLabel = fullHome ? "Full-home drawing" :
+            (identified.room === "Room not identified" ? "Room not identified · possible full-home" : identified.room);
+        return `<article class="room-page-card-wrap">
+          <button type="button" class="room-page-card ${selected ? "selected" : ""} ${fullHome ? "full-home" : ""}" data-room-page="${pageNo}" aria-pressed="${selected}">
+            <span class="room-page-top"><b>Page ${pageNo}</b><span>${selected ? "Mapped" : "＋ Map page"}</span></span>
+            <span class="room-page-thumb" data-thumb-page="${pageNo}"></span>
+            <span class="room-page-text"><b>Room:</b> ${escapeRoomHtml(roomLabel)}<br><b>Category / SKU:</b> ${escapeRoomHtml(identified.categorySku)}</span>
+          </button>
+          <button type="button" class="full-home-toggle ${fullHome ? "active" : ""}" data-full-home-page="${pageNo}" aria-pressed="${fullHome}">
+            ${fullHome ? "✓ Full-home · mapped to all rooms" : "＋ Mark as full-home drawing"}
+          </button>
+        </article>`;
+    }).join("") || '<div class="empty-state">No pages match this search. Try a page number, room name, category or SKU keyword.</div>';
+
     container.querySelectorAll("[data-thumb-page]").forEach(slot => {
         const source = document.querySelector(`.thumbnail[data-page="${slot.dataset.thumbPage}"] canvas`);
         if (source) {
@@ -194,104 +227,88 @@ function renderRoomPageCards() {
             slot.appendChild(clone);
         }
     });
+
+    // High-resolution PDF preview on hover/focus; do not upscale the tiny card canvas.
+    let preview = document.getElementById("roomPageHoverPreview");
+    if (!preview) {
+        preview = document.createElement("div");
+        preview.id = "roomPageHoverPreview";
+        preview.className = "room-page-hover-preview";
+        preview.innerHTML = '<div class="room-page-hover-title"></div><canvas></canvas>';
+        document.body.appendChild(preview);
+    }
+    let previewTimer = null;
+    const hidePreview = () => {
+        clearTimeout(previewTimer);
+        preview.classList.remove("visible");
+    };
+    container.querySelectorAll("[data-room-page]").forEach(card => {
+        const showPreview = async event => {
+            const pageNo = Number(card.dataset.roomPage);
+            const rect = card.getBoundingClientRect();
+            preview.querySelector(".room-page-hover-title").textContent = `GFC · Page ${pageNo}`;
+            preview.style.left = `${Math.min(Math.max(12, rect.left), window.innerWidth - 590)}px`;
+            preview.style.top = `${Math.min(Math.max(12, rect.top - 10), window.innerHeight - 470)}px`;
+            preview.classList.add("visible");
+            const canvas = preview.querySelector("canvas");
+            canvas.width = 10; canvas.height = 10;
+            try {
+                if (typeof renderGFCPagePreview === "function") {
+                    await renderGFCPagePreview(pageNo, canvas);
+                }
+            } catch (error) {
+                console.warn("High-resolution page preview unavailable", error);
+            }
+        };
+        card.addEventListener("mouseenter", event => {
+            clearTimeout(previewTimer);
+            previewTimer = setTimeout(() => showPreview(event), 180);
+        });
+        card.addEventListener("mouseleave", hidePreview);
+        card.addEventListener("focus", showPreview);
+        card.addEventListener("blur", hidePreview);
+    });
+
     container.querySelectorAll("[data-room-page]").forEach(button => {
-        const previewPage = () => renderRoomGfcPreview(Number(button.dataset.roomPage));
-        button.addEventListener("mouseenter", previewPage);
-        button.addEventListener("focus", previewPage);
         button.addEventListener("click", () => {
             const page = Number(button.dataset.roomPage);
-            previewPage();
             const roomKey = normalizeRoomMapName(room);
             if (!roomPageMappings[roomKey]) roomPageMappings[roomKey] = [];
             const current = new Set(roomPageMappings[roomKey].map(Number));
-            if (current.has(page)) current.delete(page);
-            else current.add(page);
+            if (current.has(page)) current.delete(page); else current.add(page);
             roomPageMappings[roomKey] = [...current].sort((a,b) => a-b);
             saveRoomMappings();
             renderRoomPageCards();
             renderRoomMappingSummary();
         });
     });
+    container.querySelectorAll("[data-full-home-page]").forEach(button => {
+        button.addEventListener("click", () => {
+            const page = Number(button.dataset.fullHomePage);
+            setFullHomePage(page, !isFullHomePage(page));
+            renderRoomPageCards();
+            renderRoomMappingSummary();
+        });
+    });
     renderRoomMappingSummary();
-    const mappedPages = getMappedPagesForRoom(room);
-    const initialPage = activeRoomPreviewPage || mappedPages[0] || Number(pages[0]?.page);
-    if (initialPage) renderRoomGfcPreview(initialPage);
 }
 
-
-// Persistent, in-layout GFC preview. Hovering a page card changes the preview;
-// leaving the card keeps the last selected page visible (no floating overlay).
-function ensureRoomGfcPreviewPanel() {
-    const side = document.querySelector(".room-config-side");
-    if (!side) return null;
-    let panel = document.getElementById("roomGfcPreviewPanel");
-    const photoGallery = document.getElementById("sitePhotosGallery");
-    const photoCard = photoGallery?.closest(".upload-card");
-    if (photoCard) photoCard.classList.add("room-site-photos-card");
-
-    if (!panel) {
-        panel = document.createElement("section");
-        panel.id = "roomGfcPreviewPanel";
-        panel.className = "room-gfc-preview-panel";
-        panel.innerHTML = `
-            <div class="room-gfc-preview-heading">
-                <div><h3>GFC page preview</h3><p id="roomGfcPreviewLabel">Hover over a GFC page card to preview it here.</p></div>
-                <span class="room-gfc-preview-badge">Live preview</span>
-            </div>
-            <div class="room-gfc-preview-canvas-wrap" id="roomGfcPreviewCanvasWrap">
-                <span class="muted-note">Upload the GFC PDF and hover over a page card.</span>
-            </div>`;
+function getConciseDrawingIdentification(rawText) {
+    const text = String(rawText || "").replace(/\s+/g, " ").trim();
+    if (!text) return { room: "Room not identified", categorySku: "Category / SKU not identified" };
+    const normalizedText = normalizeRoomMapName(text);
+    const roomNames = getProjectRoomNames();
+    let room = roomNames.find(name => normalizedText.includes(normalizeRoomMapName(name)));
+    if (!room) {
+        const bed = normalizedText.match(/\bbed(?:room)?\s*[- ]?0?(\d+)\b/);
+        if (bed) room = `Bedroom-${bed[1]}`;
     }
-    if (photoCard && panel.nextElementSibling !== photoCard) {
-        side.insertBefore(panel, photoCard);
-    } else if (!photoCard && !panel.parentElement) {
-        side.appendChild(panel);
-    }
-    return panel;
-}
-
-async function renderRoomGfcPreview(pageNumber) {
-    const panel = ensureRoomGfcPreviewPanel();
-    const wrap = document.getElementById("roomGfcPreviewCanvasWrap");
-    const label = document.getElementById("roomGfcPreviewLabel");
-    if (!panel || !wrap || !pageNumber) return;
-    activeRoomPreviewPage = Number(pageNumber);
-    const token = ++roomPreviewRenderToken;
-    if (label) label.textContent = `Page ${pageNumber} · ${getSelectedMappingRoom() || "Selected room"}`;
-
-    // pdfViewer.js exposes the loaded PDF as the top-level pdfDocument binding.
-    if (typeof pdfDocument === "undefined" || !pdfDocument) {
-        wrap.innerHTML = '<span class="muted-note">GFC PDF is not loaded yet.</span>';
-        return;
-    }
-    wrap.innerHTML = '<span class="muted-note">Rendering page preview…</span>';
-    try {
-        const page = await pdfDocument.getPage(Number(pageNumber));
-        if (token !== roomPreviewRenderToken) return;
-        const base = page.getViewport({ scale: 1 });
-        const width = Math.max(260, wrap.clientWidth - 20);
-        const height = Math.max(190, wrap.clientHeight - 20);
-        const scale = Math.min(width / base.width, height / base.height, 2.4);
-        const viewport = page.getViewport({ scale });
-        const ratio = Math.min(window.devicePixelRatio || 1, 2);
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.ceil(viewport.width * ratio);
-        canvas.height = Math.ceil(viewport.height * ratio);
-        canvas.style.width = `${viewport.width}px`;
-        canvas.style.height = `${viewport.height}px`;
-        canvas.setAttribute("aria-label", `GFC drawing page ${pageNumber}`);
-        wrap.replaceChildren(canvas);
-        await page.render({
-            canvasContext: canvas.getContext("2d"),
-            viewport: page.getViewport({ scale: scale * ratio })
-        }).promise;
-        if (token !== roomPreviewRenderToken) return;
-    } catch (error) {
-        console.error("GFC hover preview failed", error);
-        if (token === roomPreviewRenderToken) {
-            wrap.innerHTML = '<span class="muted-note">Could not render this page. Try hovering again.</span>';
-        }
-    }
+    const categoryTerms = ["Civil", "Electrical", "Plumbing", "Painting", "Carpentry", "False Ceiling", "Flooring", "Lighting", "Demolition", "Wall Finishes"];
+    const category = categoryTerms.find(term => new RegExp(`\\b${term.replace(/ /g, "\\s+")}\\b`, "i").test(text));
+    const skuMatch = text.match(/\bSKU\s*[:：-]\s*([^|;]{2,90})/i) ||
+        text.match(/\b(?:ITEM NAME|ITEM|DESCRIPTION)\s*[:：-]\s*([^|;]{2,90})/i);
+    const sku = skuMatch ? skuMatch[1].trim().slice(0, 90) : "";
+    return { room: room || "Room not identified", categorySku: [category, sku].filter(Boolean).join(" · ") || "Category / SKU not identified" };
 }
 
 function suggestRoomPages() {
@@ -339,39 +356,123 @@ function escapeRoomHtml(value) {
     }[ch]));
 }
 
+
+function normalizeInsightCell(value) {
+    return String(value || "").replace(/\s+/g, " ").replace(/[•·]\s*/g, " ").trim();
+}
+
+async function extractSiteInsightsSection(pdf) {
+    const pages = [];
+    let inInsights = false;
+    for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+        const page = await pdf.getPage(pageNo);
+        const content = await page.getTextContent();
+        const items = (content.items || []).filter(item => (item.str || "").trim());
+        const pageText = items.map(item => item.str).join(" ").replace(/\s+/g, " ");
+        if (/Insights\s*\(\s*Design\s*,?\s*Cost\s*,?\s*Execution\s*\)/i.test(pageText)) inInsights = true;
+        if (inInsights && /Society\s*&\s*Work\s*Environment\s*Constraints/i.test(pageText)) break;
+        if (inInsights) pages.push({ pageNo, items });
+    }
+
+    const records = [];
+    let activeRoom = "";
+    let current = null;
+    const pushCurrent = () => {
+        if (!current) return;
+        const record = {
+            room: activeRoom || "Society & Work Environment",
+            insight: normalizeInsightCell(current.insight),
+            type: normalizeInsightCell(current.type),
+            category: normalizeInsightCell(current.category),
+            remarks: normalizeInsightCell(current.remarks),
+            sourcePage: current.sourcePage
+        };
+        if (record.insight || record.type || record.category || record.remarks) records.push(record);
+        current = null;
+    };
+
+    const roomHeading = text => {
+        const clean = normalizeInsightCell(text).replace(/:$/, "");
+        return /^(Society\s*&\s*Work\s*Environment|Living Room|Kitchen|Bedroom\s*\d+|Bathroom\s*\d+|Balcony)$/i.test(clean)
+            ? clean.replace(/\s+/g, " ")
+            : "";
+    };
+
+    for (const pageInfo of pages) {
+        // PDF.js coordinates are converted into visual text lines, top to bottom.
+        const lines = [];
+        for (const item of pageInfo.items) {
+            const x = Number(item.transform?.[4] || 0);
+            const y = Number(item.transform?.[5] || 0);
+            let line = lines.find(entry => Math.abs(entry.y - y) < 2.8);
+            if (!line) {
+                line = { y, parts: [] };
+                lines.push(line);
+            }
+            line.parts.push({ x, text: item.str || "" });
+        }
+        lines.sort((a,b) => b.y - a.y);
+        for (const line of lines) {
+            line.parts.sort((a,b) => a.x - b.x);
+            const fullLine = normalizeInsightCell(line.parts.map(part => part.text).join(" "));
+            if (!fullLine) continue;
+
+            const heading = roomHeading(fullLine);
+            if (heading) {
+                pushCurrent();
+                activeRoom = heading;
+                continue;
+            }
+            if (/^(SNo|Insight|Type|Category|Remarks)$/i.test(fullLine)) continue;
+
+            const first = line.parts[0];
+            const firstText = normalizeInsightCell(first?.text);
+            const isSerial = first && first.x < 82 && /^\d{1,2}$/.test(firstText);
+            if (isSerial) {
+                pushCurrent();
+                current = { insight: "", type: "", category: "", remarks: "", sourcePage: pageInfo.pageNo };
+            }
+            if (!current) continue;
+
+            for (const part of line.parts) {
+                const value = normalizeInsightCell(part.text);
+                if (!value || /^\d{1,2}$/.test(value) && part.x < 82) continue;
+                if (part.x < 80) continue;
+                if (part.x < 360) current.insight += (current.insight ? " " : "") + value;
+                else if (part.x < 465) current.type += (current.type ? " " : "") + value;
+                else if (part.x < 630) current.category += (current.category ? " " : "") + value;
+                else current.remarks += (current.remarks ? " " : "") + value;
+            }
+        }
+    }
+    pushCurrent();
+    return records;
+}
+
 async function handleSiteReportUpload(file) {
     if (!file) return;
+    const status = document.getElementById("siteReportStatus");
     try {
         const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-        const chunks = [];
-        for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
-            const page = await pdf.getPage(pageNo);
-            const content = await page.getTextContent();
-            const text = content.items.map(item => item.str || "").join(" ").replace(/\s+/g, " ").trim();
-            if (text) chunks.push({ page: pageNo, text });
-        }
-        siteReportChunks = chunks;
+        const insights = await extractSiteInsightsSection(pdf);
+        siteReportChunks = insights;
         siteReportFileName = file.name;
-        document.getElementById("siteReportStatus").textContent =
-            `${file.name} · ${pdf.numPages} pages · ${chunks.length} text pages extracted`;
+        if (status) status.textContent = `${file.name} · ${insights.length} insight(s) extracted from the Insights section only`;
         renderSiteReferenceForSelectedRoom();
         renderSiteReferenceForCurrentRoom();
     } catch (error) {
-        console.error("Site report extraction failed", error);
-        document.getElementById("siteReportStatus").textContent = "Could not read report. Check that it is a valid PDF.";
+        console.error("Site report Insights extraction failed", error);
+        if (status) status.textContent = "Could not extract the Insights section. Check that the PDF contains selectable text.";
     }
 }
 
 function getRoomReportChunks(roomName) {
     const room = normalizeRoomMapName(roomName);
     if (!room) return [];
-    const terms = [room];
-    const bed = room.match(/^bedroom\s+(\d+)$/);
-    if (bed) terms.push("bed " + bed[1], "bedroom 0" + bed[1]);
-    return siteReportChunks.filter(chunk => {
-        const text = normalizeRoomMapName(chunk.text);
-        return terms.some(term => term && text.includes(term));
-    });
+    return siteReportChunks.filter(record =>
+        normalizeRoomMapName(record.room) === room ||
+        normalizeRoomMapName(record.room) === "society & work environment"
+    );
 }
 
 function renderReportInsights(roomName, targetId) {
@@ -381,14 +482,23 @@ function renderReportInsights(roomName, targetId) {
         target.innerHTML = '<span class="muted-note">No site report uploaded.</span>';
         return;
     }
-    const chunks = getRoomReportChunks(roomName);
-    if (!chunks.length) {
-        target.innerHTML = '<div class="site-report-warning">No explicit text match for this room was detected. Review the source report manually; no site condition has been inferred.</div>';
+    const records = getRoomReportChunks(roomName);
+    if (!records.length) {
+        target.innerHTML = '<div class="site-report-warning">No Insights were identified for this room in the uploaded report.</div>';
         return;
     }
-    target.innerHTML = chunks.slice(0, 8).map(chunk =>
-        `<article class="site-insight"><b>Source report · Page ${chunk.page}</b><p>${escapeRoomHtml(chunk.text.slice(0, 850))}</p></article>`
-    ).join("");
+    const society = records.filter(record => normalizeRoomMapName(record.room) === "society & work environment");
+    const roomRecords = records.filter(record => normalizeRoomMapName(record.room) !== "society & work environment");
+    const renderRecord = record => `<article class="site-insight">
+      <p>${escapeRoomHtml(record.insight || "Insight not identified")}</p>
+      <div class="site-insight-meta"><span><b>Type:</b> ${escapeRoomHtml(record.type || "Not identified")}</span>
+      <span><b>Category:</b> ${escapeRoomHtml(record.category || "Not identified")}</span></div>
+      ${record.remarks ? `<p class="site-insight-remarks"><b>Remarks:</b> ${escapeRoomHtml(record.remarks)}</p>` : ""}
+      <small>Source report · Page ${record.sourcePage}</small>
+    </article>`;
+    target.innerHTML =
+        (society.length ? `<h5>Society & Work Environment</h5>${society.map(renderRecord).join("")}` : "") +
+        (roomRecords.length ? `<h5>${escapeRoomHtml(roomName)} insights</h5>${roomRecords.map(renderRecord).join("")}` : "");
 }
 
 function handleSitePhotos(files) {
@@ -448,6 +558,47 @@ function openSitePhoto(src, name) {
     modal.classList.remove("hidden");
 }
 
+let roomMappingMode = "all";
+
+function renderValidationRoomSidebar() {
+    const host = document.getElementById("validationRoomList");
+    if (!host || !projectMaster?.validationQueue) return;
+    const rooms = getProjectRoomNames();
+    const activeRoom = currentSKU?.room || "";
+    const projectId = document.getElementById("validationProjectId");
+    if (projectId) projectId.textContent = document.getElementById("gfcIdInput")?.value || "";
+    host.innerHTML = rooms.map(room => {
+        const items = projectMaster.validationQueue.filter(item => item.room === room);
+        const completed = items.filter(item => item.status === "Completed").length;
+        const active = room === activeRoom;
+        return `<button type="button" class="validation-room-item ${active ? "active" : ""}" data-validation-room="${escapeRoomHtml(room)}">
+          <span>${escapeRoomHtml(room)}<small class="room-done">${completed === items.length && items.length ? "Completed" : `${completed} / ${items.length} completed`}</small></span>
+          <span class="room-count">${items.length} SKUs</span>
+        </button>`;
+    }).join("");
+    host.querySelectorAll("[data-validation-room]").forEach(button => {
+        button.addEventListener("click", () => {
+            if (typeof switchValidationRoom === "function") switchValidationRoom(button.dataset.validationRoom);
+        });
+    });
+}
+
+function setRoomMappingMode(mode) {
+    roomMappingMode = mode;
+    document.getElementById("mapAllRoomsMode")?.classList.toggle("active", mode === "all");
+    document.getElementById("oneRoomMode")?.classList.toggle("active", mode === "single");
+    const next = document.getElementById("nextMappingRoomBtn");
+    if (next) next.hidden = mode !== "single";
+}
+
+function moveToNextMappingRoom() {
+    const select = document.getElementById("roomMappingSelect");
+    if (!select || !select.options.length) return;
+    const nextIndex = Math.min(select.selectedIndex + 1, select.options.length - 1);
+    select.selectedIndex = nextIndex;
+    select.dispatchEvent(new Event("change"));
+}
+
 function showRoomConfiguration() {
     initializeRoomConfiguration();
     document.getElementById("projectSetupSection")?.classList.add("hidden");
@@ -475,6 +626,7 @@ function continueToGFCValidation() {
         initializeValidationQueue();
     }
     renderSiteReferenceForCurrentRoom();
+    renderValidationRoomSidebar();
 }
 
 function setWorkflowStep(step) {
@@ -493,6 +645,11 @@ document.addEventListener("DOMContentLoaded", () => {
         renderSiteReferenceForSelectedRoom();
     });
     document.getElementById("suggestRoomPagesBtn")?.addEventListener("click", suggestRoomPages);
+    document.getElementById("roomPageSearch")?.addEventListener("input", renderRoomPageCards);
+    document.getElementById("mapAllRoomsMode")?.addEventListener("click", () => setRoomMappingMode("all"));
+    document.getElementById("oneRoomMode")?.addEventListener("click", () => setRoomMappingMode("single"));
+    document.getElementById("nextMappingRoomBtn")?.addEventListener("click", moveToNextMappingRoom);
+    setRoomMappingMode("all");
     document.getElementById("continueToValidationBtn")?.addEventListener("click", continueToGFCValidation);
     document.getElementById("backToProjectBtn")?.addEventListener("click", () => {
         document.getElementById("roomConfigSection")?.classList.add("hidden");
@@ -546,6 +703,7 @@ if (typeof window.loadQueueItem === "function") {
     window.loadQueueItem = async function (index) {
         const result = await originalLoadQueueItemForSiteRefs(index);
         renderSiteReferenceForCurrentRoom();
+        renderValidationRoomSidebar();
         return result;
     };
 }
@@ -585,6 +743,7 @@ document.addEventListener("DOMContentLoaded", () => {
         setWorkflowStep("validation");
         if (typeof initializeValidationQueue === "function") initializeValidationQueue();
         renderSiteReferenceForCurrentRoom();
+        renderValidationRoomSidebar();
     });
     document.querySelector('[data-workflow-step="reports"]')?.addEventListener("click", () => {
         if (!projectMaster) {

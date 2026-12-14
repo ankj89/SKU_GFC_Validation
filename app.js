@@ -45,16 +45,56 @@ function initializeValidationQueue(){
         return;
     }
 
-    validationQueue =
-        projectMaster.validationQueue;
-
+    validationQueue = projectMaster.validationQueue;
+    renderValidationRoomSidebar();
 
     if(validationQueue.length){
-
         loadQueueItem(0);
-
     }
 
+}
+
+// ============================================================
+// VALIDATION ROOM SIDEBAR
+// Render the original left-hand room list from the Project Master
+// validation queue. This is deliberately separate from SKU navigation.
+// ============================================================
+function renderValidationRoomSidebar(){
+    const list = document.getElementById("validationRoomList");
+    if (!list) return;
+
+    const rooms = [...new Set((validationQueue || []).map(item => item.room).filter(Boolean))];
+    const activeRoom = currentSKU?.room || "";
+    const projectId = document.getElementById("validationProjectId");
+    const projectInput = document.getElementById("gfcIdInput");
+    if (projectId) projectId.textContent = projectInput?.value?.trim() || projectMaster?.gfcId || "";
+
+    list.innerHTML = "";
+    if (!rooms.length) {
+        list.innerHTML = '<div class="muted-note">Save the Project Master to load rooms.</div>';
+        return;
+    }
+
+    rooms.forEach(room => {
+        const items = validationQueue.filter(item => item.room === room);
+        const completed = items.filter(item => item.status === "Completed").length;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "validation-room-item" + (room === activeRoom ? " active" : "");
+        button.setAttribute("aria-current", room === activeRoom ? "true" : "false");
+        button.innerHTML = `
+            <span class="room-name-wrap">
+                <strong class="room-name"></strong>
+                <small class="room-done">${completed} of ${items.length} completed</small>
+            </span>
+            <span class="room-count">${items.length} SKU${items.length === 1 ? "" : "s"}</span>`;
+        button.querySelector(".room-name").textContent = room;
+        button.addEventListener("click", () => {
+            if (room === currentSKU?.room) return;
+            if (typeof switchValidationRoom === "function") switchValidationRoom(room);
+        });
+        list.appendChild(button);
+    });
 }
 
 function getCurrentQueueItem(){
@@ -119,6 +159,7 @@ async function loadQueueItem(index){
     updateWindowTitle();
 
     updateQueueNavigator();
+    renderValidationRoomSidebar();
 
     if (typeof renderSiteReferenceForCurrentRoom === "function") {
         renderSiteReferenceForCurrentRoom();
@@ -194,14 +235,6 @@ closeBtn.onclick = () => {
 // CURRENT SKU PANEL
 // =====================================
 
-function getCurrentValidationDescription(rawDescription) {
-    const text = String(rawDescription || "").replace(/\r/g, "");
-    if (!text.trim()) return "-";
-    const excluded = /^(?:location|elevation|service on|super category|sub super category|sku|price|qty)\s*:/i;
-    const lines = text.split(/\n+/).map(line => line.trim()).filter(line => line && !excluded.test(line));
-    return lines.join("\n") || text.trim();
-}
-
 function renderCurrentSKU(){
 
     if(!currentSKU){
@@ -215,7 +248,7 @@ function renderCurrentSKU(){
         currentSKU.item;
 
     document.getElementById("currentDescription").innerText =
-        getCurrentValidationDescription(currentSKU.description || "-");
+        currentSKU.description || "-";
 
     document.getElementById("currentQty").innerText =
         currentSKU.qty;
@@ -1586,19 +1619,3 @@ updateQueueNavigator = function () {
     if (navSku) navSku.textContent = currentSKU.item;
     if (navProgress) navProgress.textContent = `${position} / ${roomIndexes.length} • ${currentSKU.status}`;
 };
-
-
-// Prevent whitespace embedded by dynamically generated textarea markup from
-// appearing before the first character in checklist remarks.
-document.addEventListener("focusin", function (event) {
-    const field = event.target;
-    if (!field.matches("textarea.item-remark, .category-panel textarea")) return;
-
-    const original = field.value || "";
-    const cleaned = original.replace(/^[\t \r\n]+/, "");
-    if (cleaned !== original) {
-        const cursor = Math.max(0, (field.selectionStart || 0) - (original.length - original.replace(/^[\t \r\n]+/, "").length));
-        field.value = cleaned;
-        try { field.setSelectionRange(cursor, cursor); } catch (_) {}
-    }
-});

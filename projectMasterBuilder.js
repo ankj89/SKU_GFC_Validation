@@ -80,8 +80,14 @@ rows.forEach(row => {
             ".category-input"
         )?.value.trim() || "";
 
-    const description =
-    row.dataset.description || "";
+    const description = row.dataset.description || "";
+    const itemCode = row.dataset.itemCode || "";
+    const unit = row.dataset.unit || "";
+    const elevation = row.dataset.elevation || "";
+    const serviceOn = row.dataset.serviceOn || "";
+    const subCategory = row.dataset.subCategory || "";
+    const brand = row.dataset.brand || "";
+    const sourcePage = Number(row.dataset.sourcePage || 0) || null;
 
     if (
         !masterRFV &&
@@ -157,7 +163,14 @@ rows.forEach(row => {
     room,
 
     item,
- description,
+    description,
+    itemCode,
+    unit,
+    elevation,
+    serviceOn,
+    subCategory,
+    brand,
+    sourcePage,
     qty,
     price,
     category,
@@ -221,7 +234,14 @@ Object.keys(rooms).forEach(room => {
     room: item.room,
 
     item: item.item,
-  description: item.description,
+    description: item.description,
+    itemCode: item.itemCode,
+    unit: item.unit,
+    elevation: item.elevation,
+    serviceOn: item.serviceOn,
+    subCategory: item.subCategory,
+    brand: item.brand,
+    sourcePage: item.sourcePage,
     qty: item.qty,
 
     price: item.price,
@@ -289,26 +309,18 @@ console.log(
     projectMaster
 );
 
-// Saving the Project Master completes Step 1 and must advance to
-// Room Configuration (Step 2), regardless of whether the BOQ came
-// from RFV Excel or the BOQ PDF importer.
 document
-.getElementById("validationSection")
-?.classList.add("hidden");
+.getElementById(
+    "validationSection"
+)
+.classList
+.remove(
+    "hidden"
+);
 
-alert("Project Master Saved");
-
-if (typeof showRoomConfiguration === "function") {
-    showRoomConfiguration();
-} else {
-    // Safe fallback if the room integration script is unavailable.
-    document.getElementById("projectSetupSection")?.classList.add("hidden");
-    document.getElementById("boqReviewSection")?.classList.add("hidden");
-    document.getElementById("roomConfigSection")?.classList.remove("hidden");
-    document.querySelectorAll("[data-workflow-step]").forEach(step => {
-        step.classList.toggle("active", step.dataset.workflowStep === "room");
-    });
-}
+alert(
+    "Project Master Saved"
+);
 
 
 }

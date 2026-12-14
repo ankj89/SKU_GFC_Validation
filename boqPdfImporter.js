@@ -72,10 +72,9 @@ async function extractPdfPlainText(pdf) {
     return text;
 }
 
-
 function groupPdfTextItemsIntoLines(items) {
-    const words = (items || [])
-        .filter(item => item && typeof item.str === "string" && item.str.trim())
+    const words = items
+        .filter(item => item.str && item.str.trim())
         .map(item => ({
             text: item.str.trim(),
             x: Number(item.transform?.[4] || 0),
@@ -85,15 +84,13 @@ function groupPdfTextItemsIntoLines(items) {
 
     const lines = [];
     words.forEach(word => {
-        // PDF.js may return multiple text fragments on the same baseline.
-        let line = lines.find(candidate => Math.abs(candidate.y - word.y) <= 2.5);
+        let line = lines.find(candidate => Math.abs(candidate.y - word.y) <= 2.2);
         if (!line) {
             line = { y: word.y, words: [] };
             lines.push(line);
         }
         line.words.push(word);
     });
-
     lines.sort((a, b) => b.y - a.y);
     lines.forEach(line => {
         line.words.sort((a, b) => a.x - b.x);
@@ -102,157 +99,93 @@ function groupPdfTextItemsIntoLines(items) {
     return lines;
 }
 
-function getBOQColumnText(line, minX, maxX) {
-    return (line?.words || [])
-        .filter(word => word.x >= minX && word.x < maxX)
-        .sort((a, b) => a.x - b.x)
-        .map(word => word.text)
-        .join(" ")
-        .trim();
-}
-
-function isBOQNumericToken(value) {
-    return /^\d[\d,]*(?:\.\d+)?$/.test(String(value || "").replace(/,/g, ""));
-}
-
-function parseBOQNumber(value) {
-    const parsed = Number(String(value || "").replace(/,/g, ""));
-    return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function findBOQTitleLine(lines, codeIndex) {
-    // The table's Section / Item Name / Unit / Quantity / Unit Price row
-    // sits immediately above the bracketed item-code line.
-    for (let i = codeIndex - 1; i >= Math.max(0, codeIndex - 4); i--) {
-        const line = lines[i];
-        const unit = line.words.find(word =>
-            word.x >= 465 && word.x < 505 &&
-            /^(SqFt|Sq\.?Ft\.?|RFt|Rft|Nos|Lumpsum|Unit|Rm|Mtr)$/i.test(word.text)
-        );
-        const hasSectionOrItem =
-            line.words.some(word => word.x >= 45 && word.x < 90) &&
-            line.words.some(word => word.x >= 90 && word.x < 250);
-        if (unit && hasSectionOrItem) return i;
-    }
-    return -1;
-}
-
 function extractConvertedBOQPageRows(items, pageNum) {
     const lines = groupPdfTextItemsIntoLines(items);
-    const records = [];
-
+    const codeIndexes = [];
     lines.forEach((line, index) => {
-        const codeMatch = line.text.match(/\[([A-Z0-9]{6,14})\]/i);
-        if (!codeMatch) return;
-        const titleIndex = findBOQTitleLine(lines, index);
-        if (titleIndex < 0) {
-            parserSummary.failedItems.push(codeMatch[1]);
-            return;
-        }
-        records.push({
-            codeIndex: index,
-            titleIndex,
-            itemCode: codeMatch[1]
-        });
+        if (line.text.match(/\[[A-Z0-9]{6,14}\]/i)) codeIndexes.push(index);
     });
 
     const rows = [];
-    records.forEach((record, recordIndex) => {
-        const titleLine = lines[record.titleIndex];
+    codeIndexes.forEach((codeIndex, recordIndex) => {
+        const codeLine = lines[codeIndex];
+        const codeMatch = codeLine.text.match(/\[([A-Z0-9]{6,14})\]/i);
+        if (!codeMatch) return;
 
-        // Use the actual table columns. Do not substitute the metadata "SKU"
-        // line for Item Name, and do not parse Category from free-running text.
-        const room = getBOQColumnText(titleLine, 45, 90);
-        const itemName = getBOQColumnText(titleLine, 90, 250);
+        // The table's first line (room, item, unit, qty, price) sits immediately
+        // above the item-code line in this converted BOQ layout.
+        const titleLine = lines.slice(Math.max(0, codeIndex - 3), codeIndex)
+            .reverse()
+            .find(line => line.words.some(word => word.x < 245) &&
+                line.words.some(word => /^(SqFt|Sq\.?Ft\.?|Rft|Nos|Lumpsum|Unit|Rm|Mtr)$/i.test(word.text)));
+        if (!titleLine) {
+            parserSummary.failedItems.push(codeMatch[1]);
+            return;
+        }
 
-        const unit = (titleLine.words.find(word =>
-            word.x >= 465 && word.x < 505 &&
-            /^(SqFt|Sq\.?Ft\.?|RFt|Rft|Nos|Lumpsum|Unit|Rm|Mtr)$/i.test(word.text)
-        ) || {}).text || "";
+        const nextCodeIndex = codeIndexes[recordIndex + 1] ?? lines.length;
+        const detailLines = lines.slice(codeIndex, nextCodeIndex);
+        const leftWords = titleLine.words.filter(word => word.x < 245);
+        const roomWords = leftWords.filter(word => word.x < 90);
+        const skuWords = leftWords.filter(word => word.x >= 90);
+        const room = roomWords.map(word => word.text).join(" ").trim();
+        const itemName = skuWords.map(word => word.text).join(" ").trim();
+        const unitWord = titleLine.words.find(word => word.x >= 440 && /^(SqFt|Sq\.?Ft\.?|Rft|Nos|Lumpsum|Unit|Rm|Mtr)$/i.test(word.text));
+        const numericRight = titleLine.words.filter(word => word.x >= 485 && /^\d[\d,]*(?:\.\d+)?$/.test(word.text.replace(/,/g, "")));
+        const qty = numericRight.length >= 1 ? parseFloat(numericRight[0].text.replace(/,/g, "")) : 0;
+        const price = numericRight.length >= 2 ? parseFloat(numericRight[1].text.replace(/,/g, "")) : 0;
 
-        const numericTokens = titleLine.words
-            .filter(word => isBOQNumericToken(word.text))
-            .sort((a, b) => a.x - b.x);
-
-        // The Quantity and Unit Price are in distinct right-hand columns.
-        const quantityToken = numericTokens.find(word => word.x >= 490 && word.x < 530);
-        const unitPriceToken = numericTokens.find(word => word.x >= 530);
-        const qty = parseBOQNumber(quantityToken?.text);
-        const unitPrice = parseBOQNumber(unitPriceToken?.text);
-
-        // A row's detail block ends before the next row's title line. This
-        // prevents the next item's description/metadata leaking into this row.
-        const nextRecord = records[recordIndex + 1];
-        const detailEnd = nextRecord ? nextRecord.titleIndex : lines.length;
-        const detailLines = lines.slice(record.codeIndex, detailEnd);
-
-        let category = "";
-        let descriptionStarted = false;
-        const descriptionParts = [];
-
-        detailLines.forEach(line => {
-            const descriptionColumn = getBOQColumnText(line, 250, 420);
-            if (!descriptionColumn) return;
-
-            // Anchor to the beginning of the Description-column line.
-            // ^Super Category deliberately excludes "Sub Super Category".
-            const categoryMatch = descriptionColumn.match(
-                /^\s*Super\s+Category\s*:\s*(.*?)\s*$/i
-            );
-            if (categoryMatch && !category) {
-                category = categoryMatch[1].trim();
-            }
-
-            if (/^\s*Description\s*:/i.test(descriptionColumn)) {
-                descriptionStarted = true;
-                descriptionParts.push(descriptionColumn.replace(/^\s*Description\s*:\s*/i, "").trim());
-                return;
-            }
-            if (descriptionStarted) {
-                descriptionParts.push(descriptionColumn);
-            }
-        });
-
-        // Brand/Specification is a separate table column on the item-title
-        // row. Merge it into Description as requested.
-        const brandSpecificationRaw = getBOQColumnText(titleLine, 420, 470);
-        const brandSpecification = brandSpecificationRaw
-            .replace(/^Brand\s*:\s*/i, "")
-            .trim();
-
-        const description = [
-            descriptionParts.filter(Boolean).join("\n").trim(),
-            brandSpecification ? `Brand/Specification: ${brandSpecification}` : ""
-        ].filter(Boolean).join("\n\n");
-
-        const row = {
-            rfvId: "",
-            orderId: "",
-            pid: "",
-            itemCode: record.itemCode, // reference only; never used as SKU Name
-            sourcePage: pageNum,
-            room,
-            sku: itemName,
-            category,
-            description,
-            brand: brandSpecification,
-            unit,
-            qty,
-            unitPrice,
-            price: Number((qty * unitPrice).toFixed(2))
+        const detailText = detailLines.map(line => line.text).join("\n");
+        const columnText = detailLines.map(line => line.words
+            .filter(word => word.x >= 245 && word.x < 420)
+            .map(word => word.text).join(" ")).filter(Boolean).join("\n");
+        const valueAfter = (label, nextLabelPattern) => {
+            const pattern = new RegExp(label + "\\s*:\\s*([\\s\\S]*?)" + nextLabelPattern, "i");
+            const match = detailText.match(pattern);
+            return match ? cleanFieldValue(match[1]) : "";
         };
 
-        if (row.room && row.sku && row.qty > 0 && row.unitPrice >= 0) {
-            rows.push(row);
-        } else {
-            parserSummary.failedItems.push(record.itemCode);
-        }
+        const roomMeta = valueAfter("Location", "(?:Elevation|Service\\s+On|Super\\s+Category|Sub\\s+Super\\s+Category|SKU|Description)");
+        const elevation = valueAfter("Elevation", "(?:Service\\s+On|Super\\s+Category|Sub\\s+Super\\s+Category|SKU|Description)");
+        const serviceOn = valueAfter("Service\\s+On", "(?:Super\\s+Category|Sub\\s+Super\\s+Category|SKU|Description)");
+        const category = valueAfter("Super\\s+Category", "(?:Sub\\s+Super\\s+Category|SKU|Description)");
+        const subCategory = valueAfter("Sub\\s+Super\\s+Category", "(?:SKU|Description)");
+        const skuMeta = valueAfter("SKU", "(?:Description)");
+        const brand = (detailText.match(/Brand\s*:\s*([^\n]+)/i) || [])[1] || "";
+        const descriptionStart = detailText.search(/Description\s*:/i);
+        const description = descriptionStart >= 0
+            ? cleanFieldValue(detailText.slice(descriptionStart).replace(/^.*?Description\s*:\s*/i, ""))
+            : "";
+
+        const row = {
+            rfvId: "", orderId: "", pid: "",
+            itemCode: codeMatch[1], sourcePage: pageNum,
+            room: roomMeta || room,
+            sku: skuMeta || itemName,
+            category,
+            subCategory,
+            elevation,
+            serviceOn,
+            description,
+            brand: cleanFieldValue(brand),
+            unit: unitWord?.text || "",
+            qty,
+            unitPrice: price,
+            // BOQ Master Price is the extended line amount, not the PDF unit rate.
+            price: Number((qty * price).toFixed(2))
+        };
+
+        if (row.room && row.sku && row.qty > 0) rows.push(row);
+        else parserSummary.failedItems.push(row.itemCode);
     });
     return rows;
 }
 
 function cleanFieldValue(value) {
-    return String(value || "").replace(/\s+/g, " ").trim();
+    return String(value || "")
+        .replace(/\s+/g, " ")
+        .replace(/\b(?:Brand|Unit|Quantity|Unit Price)\s*:.*/i, "")
+        .trim();
 }
 
 function buildLegacyQIItems(text) {

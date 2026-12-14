@@ -228,45 +228,30 @@ function renderRoomPageCards() {
         }
     });
 
-    // High-resolution PDF preview on hover/focus; do not upscale the tiny card canvas.
-    let preview = document.getElementById("roomPageHoverPreview");
-    if (!preview) {
-        preview = document.createElement("div");
-        preview.id = "roomPageHoverPreview";
-        preview.className = "room-page-hover-preview";
-        preview.innerHTML = '<div class="room-page-hover-title"></div><canvas></canvas>';
-        document.body.appendChild(preview);
-    }
-    let previewTimer = null;
-    const hidePreview = () => {
-        clearTimeout(previewTimer);
-        preview.classList.remove("visible");
+    // Persistent high-resolution preview in the right-side preview panel.
+    const previewCanvas = document.getElementById("roomPagePreviewCanvas");
+    const previewTitle = document.getElementById("roomPagePreviewTitle");
+    const previewEmpty = document.getElementById("roomPagePreviewEmpty");
+    let previewRequest = 0;
+    const showPreview = async card => {
+        const pageNo = Number(card.dataset.roomPage);
+        const requestId = ++previewRequest;
+        if (previewTitle) previewTitle.textContent = `GFC · Page ${pageNo}`;
+        if (previewEmpty) previewEmpty.hidden = true;
+        if (!previewCanvas) return;
+        try {
+            if (typeof renderGFCPagePreview === "function") {
+                await renderGFCPagePreview(pageNo, previewCanvas);
+                if (requestId !== previewRequest) return;
+            }
+        } catch (error) {
+            console.warn("High-resolution page preview unavailable", error);
+            if (previewEmpty) { previewEmpty.hidden = false; previewEmpty.textContent = "Preview unavailable for this page."; }
+        }
     };
     container.querySelectorAll("[data-room-page]").forEach(card => {
-        const showPreview = async event => {
-            const pageNo = Number(card.dataset.roomPage);
-            const rect = card.getBoundingClientRect();
-            preview.querySelector(".room-page-hover-title").textContent = `GFC · Page ${pageNo}`;
-            preview.style.left = `${Math.min(Math.max(12, rect.left), window.innerWidth - 590)}px`;
-            preview.style.top = `${Math.min(Math.max(12, rect.top - 10), window.innerHeight - 470)}px`;
-            preview.classList.add("visible");
-            const canvas = preview.querySelector("canvas");
-            canvas.width = 10; canvas.height = 10;
-            try {
-                if (typeof renderGFCPagePreview === "function") {
-                    await renderGFCPagePreview(pageNo, canvas);
-                }
-            } catch (error) {
-                console.warn("High-resolution page preview unavailable", error);
-            }
-        };
-        card.addEventListener("mouseenter", event => {
-            clearTimeout(previewTimer);
-            previewTimer = setTimeout(() => showPreview(event), 180);
-        });
-        card.addEventListener("mouseleave", hidePreview);
-        card.addEventListener("focus", showPreview);
-        card.addEventListener("blur", hidePreview);
+        card.addEventListener("mouseenter", () => showPreview(card));
+        card.addEventListener("focus", () => showPreview(card));
     });
 
     container.querySelectorAll("[data-room-page]").forEach(button => {
@@ -636,6 +621,14 @@ function setWorkflowStep(step) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+    const skuCollapseButton = document.getElementById("toggleSkuValidationDetails");
+    skuCollapseButton?.addEventListener("click", () => {
+        const body = document.getElementById("skuValidationBody");
+        const collapsed = body?.classList.toggle("collapsed");
+        skuCollapseButton.textContent = collapsed ? "Expand" : "Collapse";
+        skuCollapseButton.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        document.getElementById("skuValidationPanel")?.classList.toggle("is-collapsed", !!collapsed);
+    });
     document.getElementById("fetchProjectBtn")?.addEventListener("click", () => {
         if (typeof fetchProject === "function") fetchProject();
     });

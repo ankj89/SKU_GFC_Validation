@@ -1902,3 +1902,78 @@ header h1{
     #validationSection .validation-details-row { grid-template-columns: 1fr; }
     #validationSection .pdf-body { height: 65vh; min-height: 360px; }
 }
+
+/* v11 requested updates: persistent room-page preview and unified SKU panel */
+.room-config-side {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 12px;
+    height: 680px;
+    min-height: 520px;
+}
+.room-page-preview-panel,
+.room-site-photos-card {
+    min-height: 0;
+    overflow: auto;
+    border: 1px solid #dce2ea;
+    border-radius: 9px;
+    padding: 12px;
+    background: #fff;
+}
+.room-page-preview-panel h3 { margin: 0 0 8px; }
+.room-page-preview-canvas-wrap {
+    position: relative;
+    height: calc(100% - 30px);
+    min-height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f5f7fa;
+    border-radius: 7px;
+    overflow: hidden;
+}
+#roomPagePreviewCanvas { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+#roomPagePreviewEmpty { padding: 12px; text-align: center; }
+.room-site-photos-card { margin: 0; }
+.room-config-side .site-photo-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.room-config-side .site-photo-card img { height: 78px; }
+.room-page-hover-preview { display: none !important; }
+
+#validationSection .validation-details-row { display: block; }
+#validationSection .sku-validation-card {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 14px;
+}
+.sku-validation-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.sku-validation-title-group { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.sku-validation-title-group h2 { margin:0; }
+.sku-collapse-toggle { flex:0 0 auto; }
+#skuValidationBody.collapsed { display:none; }
+#skuValidationBody .current-summary {
+    border: 1px solid #e0e5ed;
+    border-radius: 9px;
+    padding: 12px 14px;
+    margin: 12px 0;
+    overflow-wrap: anywhere;
+}
+#skuValidationBody .summary-info { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+#skuValidationBody .summary-description { color:#667085; line-height:1.45; white-space:pre-line; max-height:180px; overflow:auto; }
+#skuValidationBody .sku-validation-subtitle { margin: 8px 0 12px; }
+#validationSection .category-panel { margin-top: 12px; }
+@media (max-width: 900px) {
+    .room-config-side { height:auto; grid-template-rows:minmax(260px, 1fr) minmax(260px, 1fr) auto; }
+}
+#skuValidationBody .sku-validation-content {
+    display: grid;
+    grid-template-columns: minmax(210px, .85fr) minmax(0, 1.5fr);
+    gap: 14px;
+    align-items: start;
+}
+#skuValidationBody .current-summary { margin: 12px 0 0; height: calc(100% - 12px); }
+#skuValidationBody .sku-validation-inputs { min-width: 0; }
+@media (max-width: 900px) {
+    #skuValidationBody .sku-validation-content { grid-template-columns: 1fr; }
+    #skuValidationBody .current-summary { margin-top: 12px; height: auto; }
+}

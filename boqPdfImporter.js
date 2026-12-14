@@ -145,23 +145,27 @@ function extractConvertedBOQPageRows(items, pageNum) {
             return match ? cleanFieldValue(match[1]) : "";
         };
 
+        const sectionMeta = valueAfter("Section", "(?:Location|Elevation|Service\\s+On|Super\\s+Category|Sub\\s+Super\\s+Category|SKU|Description)");
         const roomMeta = valueAfter("Location", "(?:Elevation|Service\\s+On|Super\\s+Category|Sub\\s+Super\\s+Category|SKU|Description)");
         const elevation = valueAfter("Elevation", "(?:Service\\s+On|Super\\s+Category|Sub\\s+Super\\s+Category|SKU|Description)");
         const serviceOn = valueAfter("Service\\s+On", "(?:Super\\s+Category|Sub\\s+Super\\s+Category|SKU|Description)");
-        const category = valueAfter("Super\\s+Category", "(?:Sub\\s+Super\\s+Category|SKU|Description)");
+        const categoryMatch = detailText.match(/\bSuper\s+Category\s*:\s*([\s\S]*?)(?=\b(?:Sub\s+Super\s+Category|SKU|Description|Brand\s*\/\s*Specification|Brand)\s*:|$)/i);
+        const category = categoryMatch ? cleanFieldValue(categoryMatch[1]) : "";
         const subCategory = valueAfter("Sub\\s+Super\\s+Category", "(?:SKU|Description)");
         const skuMeta = valueAfter("SKU", "(?:Description)");
-        const brand = (detailText.match(/Brand\s*:\s*([^\n]+)/i) || [])[1] || "";
-        const descriptionStart = detailText.search(/Description\s*:/i);
-        const description = descriptionStart >= 0
-            ? cleanFieldValue(detailText.slice(descriptionStart).replace(/^.*?Description\s*:\s*/i, ""))
-            : "";
+        const brandMatch = detailText.match(/Brand\s*\/\s*Specification\s*:\s*([\s\S]*?)(?=\b(?:Quantity|Unit\s+Price|Brand|Description|SKU|Sub\s+Super\s+Category)\s*:|$)/i)
+            || detailText.match(/Brand\s*:\s*([\s\S]*?)(?=\b(?:Quantity|Unit\s+Price|Description|SKU)\s*:|$)/i);
+        const brand = brandMatch ? cleanFieldValue(brandMatch[1]) : "";
+        const descriptionMatch = detailText.match(/Description\s*:\s*([\s\S]*?)(?=\b(?:Brand\s*\/\s*Specification|Brand|Quantity|Unit\s+Price)\s*:|$)/i);
+        const descriptionText = descriptionMatch ? cleanFieldValue(descriptionMatch[1]) : "";
+        const description = [descriptionText, brand].filter(Boolean).join(" | ");
 
         const row = {
             rfvId: "", orderId: "", pid: "",
             itemCode: codeMatch[1], sourcePage: pageNum,
-            room: roomMeta || room,
-            sku: skuMeta || itemName,
+            room: sectionMeta || roomMeta || room,
+            // BOQ Master SKU Name is mapped strictly from the PDF Item Name column.
+            sku: itemName,
             category,
             subCategory,
             elevation,

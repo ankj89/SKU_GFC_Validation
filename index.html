@@ -227,7 +227,11 @@
       <div class="mapped-page-summary"><b>Mapped pages for selected room</b><div id="roomMappedTags" class="mapping-tags"><span class="muted-note">No pages mapped yet.</span></div></div>
     </div>
     <aside class="room-config-side">
-      <div class="upload-card"><h3>Site photographs</h3><label for="sitePhotosInput" class="upload-button">＋ Upload selected-room photographs</label><input type="file" id="sitePhotosInput" accept="image/*" multiple><p class="muted-note">Photographs are attached to the currently selected room.</p><div id="sitePhotosGallery" class="site-photo-grid"></div></div>
+      <section class="room-page-preview-panel">
+        <h3 id="roomPagePreviewTitle">GFC page preview</h3>
+        <div class="room-page-preview-canvas-wrap"><canvas id="roomPagePreviewCanvas"></canvas><p id="roomPagePreviewEmpty" class="muted-note">Hover over a GFC page card to preview it here.</p></div>
+      </section>
+      <div class="upload-card room-site-photos-card"><h3>Site photographs</h3><label for="sitePhotosInput" class="upload-button">＋ Upload selected-room photographs</label><input type="file" id="sitePhotosInput" accept="image/*" multiple><p class="muted-note">Photographs are attached to the currently selected room.</p><div id="sitePhotosGallery" class="site-photo-grid"></div></div>
       <div id="roomMappingSaveMsg" class="file-status"></div>
     </aside>
   </div>
@@ -335,22 +339,21 @@
         <!-- ================= CURRENT SKU ================= -->
 
         <div class="validation-details-row">
-          <div class="current-panel">
-            <h2>Current Validation</h2>
-            <div class="current-summary">
-              <div class="summary-room visually-hidden" id="currentRoom"></div>
-              <div class="summary-sku visually-hidden" id="currentSKU"></div>
-              <div class="summary-info">Qty : <span id="currentQty"></span></div>
-              <div id="currentDescription" class="summary-description"></div>
-              <span id="currentPrice" class="visually-hidden"></span>
-            </div>
-          </div>
-
-<section class="sku-validation-card">
+<section class="sku-validation-card" id="skuValidationPanel">
   <div class="sku-validation-heading">
-    <h2>SKU validation</h2>
-    <span class="sku-validation-state">Pending</span>
+    <div class="sku-validation-title-group"><h2>SKU Validation</h2><span class="sku-validation-state">Pending</span></div>
+    <button type="button" id="toggleSkuValidationDetails" class="secondary-btn sku-collapse-toggle" aria-expanded="true">Collapse</button>
   </div>
+  <div id="skuValidationBody">
+    <div class="sku-validation-content">
+    <div class="current-summary">
+      <div class="summary-room visually-hidden" id="currentRoom"></div>
+      <div class="summary-sku visually-hidden" id="currentSKU"></div>
+      <div class="summary-info">Qty : <span id="currentQty"></span></div>
+      <div id="currentDescription" class="summary-description"></div>
+      <span id="currentPrice" class="visually-hidden"></span>
+    </div>
+    <div class="sku-validation-inputs">
   <p class="sku-validation-subtitle">Record drawing evidence and compare the GFC provision with the BOQ requirement.</p>
   <div class="validation-top">
 
@@ -462,6 +465,9 @@
         rows="6"></textarea>
 
 </div>
+    </div><!-- /.sku-validation-inputs -->
+    </div><!-- /.sku-validation-content -->
+  </div><!-- /#skuValidationBody -->
 </section>
         
         </div><!-- /.validation-details-row -->

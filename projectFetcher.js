@@ -254,7 +254,13 @@ price:
     row.price,
         
          description: row.description,
-  
+         itemCode: row.itemCode,
+         unit: row.unit,
+         elevation: row.elevation,
+         serviceOn: row.serviceOn,
+         subCategory: row.subCategory,
+         brand: row.brand,
+         sourcePage: row.sourcePage
 
 });
 
@@ -350,8 +356,14 @@ function addReviewRow(
 
     `;
 
-tr.dataset.description =
-    data.description || "";
+tr.dataset.description = data.description || "";
+    tr.dataset.itemCode = data.itemCode || "";
+    tr.dataset.unit = data.unit || "";
+    tr.dataset.elevation = data.elevation || "";
+    tr.dataset.serviceOn = data.serviceOn || "";
+    tr.dataset.subCategory = data.subCategory || "";
+    tr.dataset.brand = data.brand || "";
+    tr.dataset.sourcePage = data.sourcePage || "";
     
     body.appendChild(
         tr

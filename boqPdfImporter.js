@@ -1,373 +1,234 @@
-// =====================================
+// ============================================================
 // BOQ PDF IMPORTER
-// =====================================
+// Supports the RFV-style QI format and the converted BOQ PDF
+// format with [alphanumeric item codes] and table columns.
+// ============================================================
 
-// =====================================
-// PARSER SUMMARY
-// =====================================
+let parserSummary = { totalItems: 0, parsedItems: 0, failedItems: [] };
 
-let parserSummary = {
-
-    totalItems: 0,
-
-    parsedItems: 0,
-
-    failedItems: []
-
-};
-
-
-
-
-async function handleBOQPDFImport(
-    file
-) {
-
+async function handleBOQPDFImport(file) {
     try {
-
-        const arrayBuffer =
-            await file.arrayBuffer();
-
-        const pdf =
-            await pdfjsLib
-            .getDocument({
-                data: arrayBuffer
-            })
-            .promise;
-
-        let fullText = "";
-
-        for (
-
-            let pageNum = 1;
-
-            pageNum <= pdf.numPages;
-
-            pageNum++
-
-        ) {
-
-            const page =
-                await pdf.getPage(
-                    pageNum
-                );
-
-            const content =
-                await page.getTextContent();
-
-            fullText +=
-
-                content.items
-
-                .map(
-                    item => item.str
-                )
-
-                .join(" ")
-
-                + "\n";
-
-        }
-
-        console.log(
-            "PDF TEXT",
-            fullText
-        );
-
-        const rows =
-            buildBOQRowsFromPDF(
-                fullText
-            );
-
-        console.table(
-            rows
-        );
-
-        if (
-            rows.length === 0
-        ) {
-
-            alert(
-                "No identifiable BOQ rows found"
-            );
-
-            return;
-
-        }
-
+        if (!file) return;
         const uploadMeta = window.currentBOQUploadMeta || {};
-        rows.forEach(row => {
-            row.pid = uploadMeta.pid || row.pid || "";
-            row.rfvId = uploadMeta.rfvId || row.rfvId || "";
+        if (!uploadMeta.pid || !uploadMeta.rfvId) {
+            alert("Please enter both PID and RFV ID before uploading the BOQ PDF.");
+            return;
+        }
+
+        const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+        const rows = [];
+        parserSummary = { totalItems: 0, parsedItems: 0, failedItems: [] };
+
+        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+            const page = await pdf.getPage(pageNum);
+            const content = await page.getTextContent();
+            const pageRows = extractConvertedBOQPageRows(content.items, pageNum);
+            rows.push(...pageRows);
+        }
+
+        // Older QI-coded PDFs retain their original parsing route.
+        if (!rows.length) {
+            const allText = await extractPdfPlainText(pdf);
+            rows.push(...buildLegacyQIItems(allText));
+        }
+
+        parserSummary.totalItems = rows.length + parserSummary.failedItems.length;
+        parserSummary.parsedItems = rows.length;
+        rows.forEach((row, index) => {
+            row.pid = uploadMeta.pid;
+            row.rfvId = uploadMeta.rfvId;
+            row.orderId = row.orderId || "";
+            row.sourcePage = row.sourcePage || "";
+            row.itemCode = row.itemCode || "";
+            row.unit = row.unit || "";
+            row.elevation = row.elevation || "";
+            row.serviceOn = row.serviceOn || "";
+            row.subCategory = row.subCategory || "";
+            row.brand = row.brand || "";
         });
 
-        sourceRows =
-            rows;
-
-        populateReviewGrid(
-            rows,
-            "BOQ"
-        );
-
+        if (!rows.length) {
             renderParserSummary();
-document
-    .getElementById("boqReviewSection")
-    .scrollIntoView({
-        behavior: "smooth"
-    });
-        
+            alert("No identifiable BOQ rows found. Please check whether the PDF contains selectable text.");
+            return;
+        }
 
+        sourceRows = rows;
+        populateReviewGrid(rows, "BOQ");
+        renderParserSummary();
+        document.getElementById("boqReviewSection")?.scrollIntoView({ behavior: "smooth" });
+    } catch (err) {
+        console.error("BOQ PDF import failed:", err);
+        alert("BOQ import failed. Please check the PDF and try again.");
     }
-    catch (err) {
-
-        console.error(
-            err
-        );
-
-        alert(
-            "BOQ import failed"
-        );
-
-    }
-
 }
 
-// =====================================
-// PDF → RFV STYLE ROWS
-// =====================================
+async function extractPdfPlainText(pdf) {
+    let text = "";
+    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const content = await page.getTextContent();
+        text += content.items.map(item => item.str).join(" ") + "\n";
+    }
+    return text;
+}
 
-function buildBOQRowsFromPDF(text) {
+function groupPdfTextItemsIntoLines(items) {
+    const words = items
+        .filter(item => item.str && item.str.trim())
+        .map(item => ({
+            text: item.str.trim(),
+            x: Number(item.transform?.[4] || 0),
+            y: Number(item.transform?.[5] || 0)
+        }))
+        .sort((a, b) => b.y - a.y || a.x - b.x);
+
+    const lines = [];
+    words.forEach(word => {
+        let line = lines.find(candidate => Math.abs(candidate.y - word.y) <= 2.2);
+        if (!line) {
+            line = { y: word.y, words: [] };
+            lines.push(line);
+        }
+        line.words.push(word);
+    });
+    lines.sort((a, b) => b.y - a.y);
+    lines.forEach(line => {
+        line.words.sort((a, b) => a.x - b.x);
+        line.text = line.words.map(word => word.text).join(" ");
+    });
+    return lines;
+}
+
+function extractConvertedBOQPageRows(items, pageNum) {
+    const lines = groupPdfTextItemsIntoLines(items);
+    const codeIndexes = [];
+    lines.forEach((line, index) => {
+        if (line.text.match(/\[[A-Z0-9]{6,14}\]/i)) codeIndexes.push(index);
+    });
 
     const rows = [];
-    parserSummary = {
+    codeIndexes.forEach((codeIndex, recordIndex) => {
+        const codeLine = lines[codeIndex];
+        const codeMatch = codeLine.text.match(/\[([A-Z0-9]{6,14})\]/i);
+        if (!codeMatch) return;
 
-    totalItems: 0,
+        // The table's first line (room, item, unit, qty, price) sits immediately
+        // above the item-code line in this converted BOQ layout.
+        const titleLine = lines.slice(Math.max(0, codeIndex - 3), codeIndex)
+            .reverse()
+            .find(line => line.words.some(word => word.x < 245) &&
+                line.words.some(word => /^(SqFt|Sq\.?Ft\.?|Rft|Nos|Lumpsum|Unit|Rm|Mtr)$/i.test(word.text)));
+        if (!titleLine) {
+            parserSummary.failedItems.push(codeMatch[1]);
+            return;
+        }
 
-    parsedItems: 0,
+        const nextCodeIndex = codeIndexes[recordIndex + 1] ?? lines.length;
+        const detailLines = lines.slice(codeIndex, nextCodeIndex);
+        const leftWords = titleLine.words.filter(word => word.x < 245);
+        const roomWords = leftWords.filter(word => word.x < 90);
+        const skuWords = leftWords.filter(word => word.x >= 90);
+        const room = roomWords.map(word => word.text).join(" ").trim();
+        const itemName = skuWords.map(word => word.text).join(" ").trim();
+        const unitWord = titleLine.words.find(word => word.x >= 440 && /^(SqFt|Sq\.?Ft\.?|Rft|Nos|Lumpsum|Unit|Rm|Mtr)$/i.test(word.text));
+        const numericRight = titleLine.words.filter(word => word.x >= 485 && /^\d[\d,]*(?:\.\d+)?$/.test(word.text.replace(/,/g, "")));
+        const qty = numericRight.length >= 1 ? parseFloat(numericRight[0].text.replace(/,/g, "")) : 0;
+        const price = numericRight.length >= 2 ? parseFloat(numericRight[1].text.replace(/,/g, "")) : 0;
 
-    failedItems: []
-
-};
-
-    // =========================
-    // FORMAT 1
-    // Location/SKU/Category BOQs
-    // =========================
-
-    const blocks =
-        text.split("QI-").slice(1);
-
-    blocks.forEach(block => {
-
-        const itemCodeMatch =
-    block.match(/^(\d+)/);
-
-const itemCode =
-    itemCodeMatch
-        ? `QI-${itemCodeMatch[1]}`
-        : "Unknown";
-
-parserSummary.totalItems++;
-
-        const roomMatch =
-            block.match(
-                /Location\s*:\s*(.*?)\s*Elevation/i
-            );
-
-        const categoryMatch =
-            block.match(
-                /Super Category\s*:\s*(.*?)\s*Sub Super Category/i
-            );
-
-        const skuMatch =
-            block.match(
-                /SKU\s*:\s*(.*?)\s*Description/i
-            );
-
-        const qtyMatch =
-            block.match(
-                /(?:Nos|SqFt|Rft|Lumpsum|Unit)\s+(\d+(?:\.\d+)?)/i
-            );
-
-        const row = {
-
-            rfvId: "",
-
-            orderId: "",
-
-            pid: "",
-
-            room:
-                roomMatch
-                ? roomMatch[1].trim()
-                : "",
-
-            qty:
-                qtyMatch
-                ? Number(
-                    qtyMatch[1]
-                )
-                : 0,
-
-            sku:
-                skuMatch
-                ? skuMatch[1].trim()
-                : "",
-
-            category:
-                categoryMatch
-                ? categoryMatch[1].trim()
-                : ""
-
+        const detailText = detailLines.map(line => line.text).join("\n");
+        const columnText = detailLines.map(line => line.words
+            .filter(word => word.x >= 245 && word.x < 420)
+            .map(word => word.text).join(" ")).filter(Boolean).join("\n");
+        const valueAfter = (label, nextLabelPattern) => {
+            const pattern = new RegExp(label + "\\s*:\\s*([\\s\\S]*?)" + nextLabelPattern, "i");
+            const match = detailText.match(pattern);
+            return match ? cleanFieldValue(match[1]) : "";
         };
 
-        if (
+        const roomMeta = valueAfter("Location", "(?:Elevation|Service\\s+On|Super\\s+Category|Sub\\s+Super\\s+Category|SKU|Description)");
+        const elevation = valueAfter("Elevation", "(?:Service\\s+On|Super\\s+Category|Sub\\s+Super\\s+Category|SKU|Description)");
+        const serviceOn = valueAfter("Service\\s+On", "(?:Super\\s+Category|Sub\\s+Super\\s+Category|SKU|Description)");
+        const category = valueAfter("Super\\s+Category", "(?:Sub\\s+Super\\s+Category|SKU|Description)");
+        const subCategory = valueAfter("Sub\\s+Super\\s+Category", "(?:SKU|Description)");
+        const skuMeta = valueAfter("SKU", "(?:Description)");
+        const brand = (detailText.match(/Brand\s*:\s*([^\n]+)/i) || [])[1] || "";
+        const descriptionStart = detailText.search(/Description\s*:/i);
+        const description = descriptionStart >= 0
+            ? cleanFieldValue(detailText.slice(descriptionStart).replace(/^.*?Description\s*:\s*/i, ""))
+            : "";
 
-    row.room &&
-    row.qty &&
-    row.sku
+        const row = {
+            rfvId: "", orderId: "", pid: "",
+            itemCode: codeMatch[1], sourcePage: pageNum,
+            room: roomMeta || room,
+            sku: skuMeta || itemName,
+            category,
+            subCategory,
+            elevation,
+            serviceOn,
+            description,
+            brand: cleanFieldValue(brand),
+            unit: unitWord?.text || "",
+            qty,
+            price
+        };
 
-) {
-
-    parserSummary.parsedItems++;
-
-    rows.push(row);
-
-}
-else {
-
-    parserSummary.failedItems.push(
-        itemCode
-    );
-
-}
-
+        if (row.room && row.sku && row.qty > 0) rows.push(row);
+        else parserSummary.failedItems.push(row.itemCode);
     });
+    return rows;
+}
 
-    // =========================
-    // FORMAT 2
-    // Table style BOQs
-    // =========================
+function cleanFieldValue(value) {
+    return String(value || "")
+        .replace(/\s+/g, " ")
+        .replace(/\b(?:Brand|Unit|Quantity|Unit Price)\s*:.*/i, "")
+        .trim();
+}
 
-    if (rows.length === 0) {
-
-        const regex =
-
-            /QI-\d+\s+(.*?)\s+(?:Nos|SqFt|Rft|Lumpsum|Unit)\s+(\d+(?:\.\d+)?)/gi;
-
-        let match;
-
-        while (
-
-            (match = regex.exec(text))
-
-            !== null
-
-        ) {
-
-            rows.push({
-
-                rfvId: "",
-
-                orderId: "",
-
-                pid: "",
-
-                room: "",
-
-                qty:
-                    Number(
-                        match[2]
-                    ) || 0,
-
-                sku:
-                    match[1]
-                    .trim(),
-
-                category: ""
-
-            });
-
-        }
-
-    }
-
-    // =========================
-    // REMOVE DUPLICATES
-    // =========================
-
-    const unique = [];
-
-    const seen = new Set();
-
-    rows.forEach(row => {
-
-        const key =
-
-            `${row.room}|${row.qty}|${row.sku}`;
-
-        if (
-            !seen.has(key)
-        ) {
-
-            seen.add(key);
-
-            unique.push(row);
-
-        }
-
+function buildLegacyQIItems(text) {
+    const rows = [];
+    const blocks = String(text || "").split(/QI-/).slice(1);
+    blocks.forEach(block => {
+        const itemCode = "QI-" + ((block.match(/^(\d+)/) || [])[1] || "Unknown");
+        const get = regex => (block.match(regex) || [])[1]?.trim() || "";
+        const row = {
+            rfvId: "", orderId: "", pid: "", itemCode,
+            room: get(/Location\s*:\s*(.*?)\s*Elevation/i),
+            elevation: get(/Elevation\s*:\s*(.*?)\s*Service/i),
+            serviceOn: get(/Service\s+On\s*:\s*(.*?)\s*Super Category/i),
+            category: get(/Super Category\s*:\s*(.*?)\s*Sub Super Category/i),
+            subCategory: get(/Sub Super Category\s*:\s*(.*?)\s*SKU/i),
+            sku: get(/SKU\s*:\s*(.*?)\s*Description/i),
+            description: get(/Description\s*:\s*([\s\S]*?)(?:Brand\s*:|$)/i),
+            unit: "", qty: 0, price: 0
+        };
+        const qtyMatch = block.match(/(?:Nos|SqFt|Rft|Lumpsum|Unit)\s+(\d+(?:\.\d+)?)/i);
+        if (qtyMatch) row.qty = Number(qtyMatch[1]);
+        if (row.room && row.sku && row.qty > 0) rows.push(row);
+        else parserSummary.failedItems.push(itemCode);
     });
+    return rows;
+}
 
-    return unique;
-
+function buildBOQRowsFromPDF(text) {
+    // Kept as a compatibility entry point for any existing caller.
+    return buildLegacyQIItems(text);
 }
 
 function renderParserSummary() {
-
-    const div =
-        document.getElementById(
-            "parserSummary"
-        );
-
+    const div = document.getElementById("parserSummary");
     if (!div) return;
-
     div.innerHTML = `
-
-        <h3>Canvas PDF upload Summary</h3>
-
-        <p>
-            <b>Total BOQ line Items Identified:</b>
-            ${parserSummary.totalItems}
-        </p>
-
-        <p>
-            <b>Items Successfully uploaded:</b>
-            ${parserSummary.parsedItems}
-        </p>
-
-        <p>
-            <b>Items Failed to upload:</b>
-            ${parserSummary.failedItems.length}
-        </p>
-
-        <hr>
-
-        <b>Item codes that need to be checked and added manually</b>
-
-        <div style="
-            max-height:220px;
-            overflow:auto;
-            margin-top:8px;
-        ">
-
-            ${
-                parserSummary.failedItems.length
-                ? parserSummary.failedItems.join("<br>")
-                : "None"
-            }
-
-        </div>
-
+        <h3>BOQ PDF Import Summary</h3>
+        <p><b>Total line items identified:</b> ${parserSummary.totalItems}</p>
+        <p><b>Successfully parsed:</b> ${parserSummary.parsedItems}</p>
+        <p><b>Items requiring review:</b> ${parserSummary.failedItems.length}</p>
+        <div class="parser-failed-items">${parserSummary.failedItems.length ? parserSummary.failedItems.map(code => escapeBOQHtml(code)).join("<br>") : "None"}</div>
     `;
+}
 
+function escapeBOQHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 }

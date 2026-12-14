@@ -80,8 +80,14 @@ rows.forEach(row => {
             ".category-input"
         )?.value.trim() || "";
 
-    const description =
-    row.dataset.description || "";
+    const description = row.dataset.description || "";
+    const itemCode = row.dataset.itemCode || "";
+    const unit = row.dataset.unit || "";
+    const elevation = row.dataset.elevation || "";
+    const serviceOn = row.dataset.serviceOn || "";
+    const subCategory = row.dataset.subCategory || "";
+    const brand = row.dataset.brand || "";
+    const sourcePage = Number(row.dataset.sourcePage || 0) || null;
 
     if (
         !masterRFV &&
@@ -157,7 +163,14 @@ rows.forEach(row => {
     room,
 
     item,
- description,
+    description,
+    itemCode,
+    unit,
+    elevation,
+    serviceOn,
+    subCategory,
+    brand,
+    sourcePage,
     qty,
     price,
     category,
@@ -221,7 +234,14 @@ Object.keys(rooms).forEach(room => {
     room: item.room,
 
     item: item.item,
-  description: item.description,
+    description: item.description,
+    itemCode: item.itemCode,
+    unit: item.unit,
+    elevation: item.elevation,
+    serviceOn: item.serviceOn,
+    subCategory: item.subCategory,
+    brand: item.brand,
+    sourcePage: item.sourcePage,
     qty: item.qty,
 
     price: item.price,
@@ -290,20 +310,13 @@ console.log(
 );
 
 document
-.getElementById("roomConfigSection")
-?.classList.remove("hidden");
-
-if (typeof initializeRoomConfiguration === "function") {
-    initializeRoomConfiguration();
-}
-
-document
-.getElementById("projectSetupSection")
-?.classList.add("hidden");
-
-document
-.getElementById("boqReviewSection")
-?.classList.add("hidden");
+.getElementById(
+    "validationSection"
+)
+.classList
+.remove(
+    "hidden"
+);
 
 alert(
     "Project Master Saved"

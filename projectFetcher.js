@@ -546,35 +546,14 @@ rows.reduce(
     0
 
 );
-    let html =
-
-        `<b>${sourceType} Import Summary</b><br><br>`;
-
-    html +=
-
-        `Rows Imported : ${totalRows}<br>`;
-
-    html +=
-
-        `Total Qty : ${totalQty}<br>`;
-
-   if(sourceType==="RFV"){
-
-    html +=
-        `Total Amount : ₹${totalAmount.toLocaleString("en-IN",{
-            minimumFractionDigits:2,
-            maximumFractionDigits:2
-        })}`;
-
-}
-
-    else{
-
-        html +=
-
-        `Amount Check : Compare with BOQ before proceeding`;
-
-    }
+    // Use one consistent summary for both RFV Excel and converted BOQ PDF imports.
+    let html = `<b>BOQ Import Summary</b><br><br>`;
+    html += `Rows Imported : ${totalRows}<br>`;
+    html += `Total Qty : ${totalQty.toLocaleString("en-IN", { maximumFractionDigits: 2 })}<br>`;
+    html += `Total Amount : ₹${totalAmount.toLocaleString("en-IN",{
+        minimumFractionDigits:2,
+        maximumFractionDigits:2
+    })}`;
 
     summary.innerHTML =
         html;

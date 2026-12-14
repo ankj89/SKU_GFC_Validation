@@ -1458,3 +1458,25 @@ header h1{
 #prevPageBtn:disabled,#nextPageBtn:disabled{opacity:.35;cursor:not-allowed}
 @media(max-width:900px){.sku-validation-card .validation-top{grid-template-columns:1fr}}
 @media(max-width:600px){.sku-validation-card{padding:14px}.sku-validation-card .drawing-info-grid{grid-template-columns:1fr}}
+
+/* Room-based mapping and validation navigation */
+.room-mapping-mode{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.room-mapping-mode .active{background:#2457d6;color:#fff}
+.validation-room-sidebar{background:#fff;border:1px solid #dce2ea;border-radius:10px;padding:14px;min-width:0;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.validation-room-sidebar h3{font-size:17px;margin-bottom:8px;color:#182235}
+.validation-room-sidebar h4{font-size:14px;margin:16px 0 9px;color:#344054}
+.validation-project-id{font-size:12px;color:#667085;overflow-wrap:anywhere}
+.validation-room-list{display:flex;flex-direction:column;gap:8px}
+.validation-room-item{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:11px 10px;border:1px solid #d8e0eb;border-radius:9px;background:#fff;text-align:left;cursor:pointer;color:#182235}
+.validation-room-item.active{border:2px solid #2457d6;background:#edf2ff;padding:10px 9px}
+.validation-room-item .room-count{font-size:11px;color:#667085;white-space:nowrap}
+.validation-room-item .room-done{display:block;font-size:10px;color:#16804a;margin-top:3px}
+.validation-room-item:disabled{opacity:.55;cursor:not-allowed}
+.workspace{grid-template-columns:minmax(170px,220px) minmax(0,1.35fr) minmax(390px,1fr)!important;gap:14px!important}
+.current-summary .summary-sku{font-weight:700;font-size:18px;margin:4px 0 8px}
+.current-summary .summary-info{font-weight:700;margin:6px 0}
+.current-summary .summary-description{color:#667085;line-height:1.45;margin-top:5px}
+.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.room-page-text{font-size:11px;line-height:1.35;color:#68758a;max-height:45px;overflow:hidden}
+@media(max-width:1250px){.workspace{grid-template-columns:180px minmax(0,1fr)!important}.validation-room-sidebar{grid-column:1/-1;position:static;max-height:none}.validation-room-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
+@media(max-width:900px){.workspace{grid-template-columns:1fr!important}.validation-room-sidebar{grid-column:auto}}

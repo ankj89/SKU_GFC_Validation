@@ -1495,3 +1495,86 @@ if(prediction){
     .remove("suggested");
 
 });
+
+// Room-scoped SKU navigation. The master validation queue remains the source of truth;
+// navigation is restricted to the active room and preserves each SKU's saved state.
+function getActiveRoomQueueIndexes(roomName = currentSKU?.room) {
+    return validationQueue.map((item, index) => ({ item, index }))
+        .filter(entry => entry.item.room === roomName).map(entry => entry.index);
+}
+
+async function switchValidationRoom(roomName) {
+    if (!roomName) return;
+    if (currentSKU) saveCurrentValidation(false);
+    const indexes = getActiveRoomQueueIndexes(roomName);
+    if (!indexes.length) return;
+    const nextIndex = indexes.find(index => validationQueue[index].status !== "Completed");
+    await loadQueueItem(nextIndex ?? indexes[0]);
+    if (typeof renderValidationRoomSidebar === "function") renderValidationRoomSidebar();
+}
+
+async function navigateWithinActiveRoom(direction) {
+    if (!currentSKU) return;
+    saveCurrentValidation(false);
+    const indexes = getActiveRoomQueueIndexes(currentSKU.room);
+    const position = indexes.indexOf(currentQueueIndex);
+    const target = indexes[position + direction];
+    if (target !== undefined) {
+        await loadQueueItem(target);
+        return;
+    }
+    if (direction > 0) {
+        const rooms = [...new Set(validationQueue.map(item => item.room))];
+        const roomPosition = rooms.indexOf(currentSKU.room);
+        const nextRoom = rooms.slice(roomPosition + 1).find(room => getActiveRoomQueueIndexes(room).length);
+        if (nextRoom) {
+            const nextRoomIndexes = getActiveRoomQueueIndexes(nextRoom);
+            const firstPending = nextRoomIndexes.find(index => validationQueue[index].status !== "Completed");
+            await loadQueueItem(firstPending ?? nextRoomIndexes[0]);
+            if (typeof renderValidationRoomSidebar === "function") renderValidationRoomSidebar();
+        } else {
+            alert("All rooms have been reviewed.");
+        }
+    }
+}
+
+// Replace global-queue click handlers with room-scoped navigation.
+["prevSkuBtn", "nextSkuBtn"].forEach(id => {
+    const oldButton = document.getElementById(id);
+    if (!oldButton) return;
+    const button = oldButton.cloneNode(true);
+    oldButton.replaceWith(button);
+    button.addEventListener("click", () => navigateWithinActiveRoom(id === "prevSkuBtn" ? -1 : 1));
+});
+
+// Save & Next follows the current room, then advances to the next room.
+const originalSaveNextButton = document.getElementById("saveValidationBtn");
+if (originalSaveNextButton) {
+    const saveNextButton = originalSaveNextButton.cloneNode(true);
+    originalSaveNextButton.replaceWith(saveNextButton);
+    saveNextButton.textContent = "Save & Next SKU";
+    saveNextButton.addEventListener("click", event => {
+        event.preventDefault();
+        if (!currentSKU) return;
+        saveCurrentValidation(false);
+        currentSKU.status = "Completed";
+        updateQueueNavigator();
+        navigateWithinActiveRoom(1);
+        if (typeof renderValidationRoomSidebar === "function") renderValidationRoomSidebar();
+    });
+}
+
+
+// Display progress relative to the selected room, not the entire project queue.
+const baseUpdateQueueNavigator = updateQueueNavigator;
+updateQueueNavigator = function () {
+    if (!currentSKU) return baseUpdateQueueNavigator();
+    const roomIndexes = getActiveRoomQueueIndexes(currentSKU.room);
+    const position = roomIndexes.indexOf(currentQueueIndex) + 1;
+    const navRoom = document.getElementById("navRoom");
+    const navSku = document.getElementById("navSku");
+    const navProgress = document.getElementById("navProgress");
+    if (navRoom) navRoom.textContent = currentSKU.room;
+    if (navSku) navSku.textContent = currentSKU.item;
+    if (navProgress) navProgress.textContent = `${position} / ${roomIndexes.length} • ${currentSKU.status}`;
+};

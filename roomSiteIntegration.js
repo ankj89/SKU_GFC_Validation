@@ -174,11 +174,11 @@ function renderRoomPageCards() {
     const mapped = new Set(getMappedPagesForRoom(room));
     container.innerHTML = pages.map(page => {
         const selected = mapped.has(Number(page.page));
-        const snippet = (page.text || "No selectable text extracted from this page.").slice(0, 210);
+        const identified = getConciseDrawingIdentification(page.text || "");
         return `<button type="button" class="room-page-card ${selected ? "selected" : ""}" data-room-page="${page.page}" aria-pressed="${selected}">
             <span class="room-page-top"><b>Page ${page.page}</b><span>${selected ? "Mapped" : "＋ Map page"}</span></span>
             <span class="room-page-thumb" data-thumb-page="${page.page}"></span>
-            <span class="room-page-text">${escapeRoomHtml(snippet)}</span>
+            <span class="room-page-text"><b>Room:</b> ${escapeRoomHtml(identified.room)}<br><b>Category / SKU:</b> ${escapeRoomHtml(identified.categorySku)}</span>
         </button>`;
     }).join("");
     container.querySelectorAll("[data-thumb-page]").forEach(slot => {
@@ -206,6 +206,26 @@ function renderRoomPageCards() {
         });
     });
     renderRoomMappingSummary();
+}
+
+function getConciseDrawingIdentification(rawText) {
+    const text = String(rawText || "").replace(/\s+/g, " ").trim();
+    if (!text) return { room: "Room not identified", categorySku: "Category / SKU not identified" };
+    const roomNames = getProjectRoomNames();
+    const normalizedText = normalizeRoomMapName(text);
+    let room = roomNames.find(name => normalizedText.includes(normalizeRoomMapName(name)));
+    if (!room) {
+        const bed = normalizedText.match(/\bbed(?:room)?\s*[- ]?0?(\d+)\b/);
+        if (bed) room = `Bedroom-${bed[1]}`;
+    }
+    const categoryTerms = ["Civil", "Electrical", "Plumbing", "Painting", "Carpentry", "False Ceiling", "Flooring", "Lighting"];
+    const category = categoryTerms.find(term => new RegExp(`\\b${term.replace(/ /g, "\\s+")}\\b`, "i").test(text));
+    const skuMatch = text.match(/\bSKU\s*[:：-]\s*([^|;]{2,90})/i) || text.match(/\b(?:ITEM|DESCRIPTION)\s*[:：-]\s*([^|;]{2,90})/i);
+    const sku = skuMatch ? skuMatch[1].trim() : "";
+    return {
+        room: room || "Room not identified",
+        categorySku: [category, sku].filter(Boolean).join(" · ") || "Category / SKU not identified"
+    };
 }
 
 function suggestRoomPages() {
@@ -362,6 +382,47 @@ function openSitePhoto(src, name) {
     modal.classList.remove("hidden");
 }
 
+let roomMappingMode = "all";
+
+function renderValidationRoomSidebar() {
+    const host = document.getElementById("validationRoomList");
+    if (!host || !projectMaster?.validationQueue) return;
+    const rooms = getProjectRoomNames();
+    const activeRoom = currentSKU?.room || "";
+    const projectId = document.getElementById("validationProjectId");
+    if (projectId) projectId.textContent = document.getElementById("gfcIdInput")?.value || "";
+    host.innerHTML = rooms.map(room => {
+        const items = projectMaster.validationQueue.filter(item => item.room === room);
+        const completed = items.filter(item => item.status === "Completed").length;
+        const active = room === activeRoom;
+        return `<button type="button" class="validation-room-item ${active ? "active" : ""}" data-validation-room="${escapeRoomHtml(room)}">
+          <span>${escapeRoomHtml(room)}<small class="room-done">${completed === items.length && items.length ? "Completed" : `${completed} / ${items.length} completed`}</small></span>
+          <span class="room-count">${items.length} SKUs</span>
+        </button>`;
+    }).join("");
+    host.querySelectorAll("[data-validation-room]").forEach(button => {
+        button.addEventListener("click", () => {
+            if (typeof switchValidationRoom === "function") switchValidationRoom(button.dataset.validationRoom);
+        });
+    });
+}
+
+function setRoomMappingMode(mode) {
+    roomMappingMode = mode;
+    document.getElementById("mapAllRoomsMode")?.classList.toggle("active", mode === "all");
+    document.getElementById("oneRoomMode")?.classList.toggle("active", mode === "single");
+    const next = document.getElementById("nextMappingRoomBtn");
+    if (next) next.hidden = mode !== "single";
+}
+
+function moveToNextMappingRoom() {
+    const select = document.getElementById("roomMappingSelect");
+    if (!select || !select.options.length) return;
+    const nextIndex = Math.min(select.selectedIndex + 1, select.options.length - 1);
+    select.selectedIndex = nextIndex;
+    select.dispatchEvent(new Event("change"));
+}
+
 function showRoomConfiguration() {
     initializeRoomConfiguration();
     document.getElementById("projectSetupSection")?.classList.add("hidden");
@@ -389,6 +450,7 @@ function continueToGFCValidation() {
         initializeValidationQueue();
     }
     renderSiteReferenceForCurrentRoom();
+    renderValidationRoomSidebar();
 }
 
 function setWorkflowStep(step) {
@@ -407,6 +469,10 @@ document.addEventListener("DOMContentLoaded", () => {
         renderSiteReferenceForSelectedRoom();
     });
     document.getElementById("suggestRoomPagesBtn")?.addEventListener("click", suggestRoomPages);
+    document.getElementById("mapAllRoomsMode")?.addEventListener("click", () => setRoomMappingMode("all"));
+    document.getElementById("oneRoomMode")?.addEventListener("click", () => setRoomMappingMode("single"));
+    document.getElementById("nextMappingRoomBtn")?.addEventListener("click", moveToNextMappingRoom);
+    setRoomMappingMode("all");
     document.getElementById("continueToValidationBtn")?.addEventListener("click", continueToGFCValidation);
     document.getElementById("backToProjectBtn")?.addEventListener("click", () => {
         document.getElementById("roomConfigSection")?.classList.add("hidden");
@@ -460,6 +526,7 @@ if (typeof window.loadQueueItem === "function") {
     window.loadQueueItem = async function (index) {
         const result = await originalLoadQueueItemForSiteRefs(index);
         renderSiteReferenceForCurrentRoom();
+        renderValidationRoomSidebar();
         return result;
     };
 }
@@ -499,6 +566,7 @@ document.addEventListener("DOMContentLoaded", () => {
         setWorkflowStep("validation");
         if (typeof initializeValidationQueue === "function") initializeValidationQueue();
         renderSiteReferenceForCurrentRoom();
+        renderValidationRoomSidebar();
     });
     document.querySelector('[data-workflow-step="reports"]')?.addEventListener("click", () => {
         if (!projectMaster) {

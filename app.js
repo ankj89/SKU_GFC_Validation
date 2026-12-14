@@ -1586,3 +1586,19 @@ updateQueueNavigator = function () {
     if (navSku) navSku.textContent = currentSKU.item;
     if (navProgress) navProgress.textContent = `${position} / ${roomIndexes.length} • ${currentSKU.status}`;
 };
+
+
+// Prevent whitespace embedded by dynamically generated textarea markup from
+// appearing before the first character in checklist remarks.
+document.addEventListener("focusin", function (event) {
+    const field = event.target;
+    if (!field.matches("textarea.item-remark, .category-panel textarea")) return;
+
+    const original = field.value || "";
+    const cleaned = original.replace(/^[\t \r\n]+/, "");
+    if (cleaned !== original) {
+        const cursor = Math.max(0, (field.selectionStart || 0) - (original.length - original.replace(/^[\t \r\n]+/, "").length));
+        field.value = cleaned;
+        try { field.setSelectionRange(cursor, cursor); } catch (_) {}
+    }
+});

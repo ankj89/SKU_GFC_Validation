@@ -1661,3 +1661,13 @@ header h1{
     .checklist-item { grid-template-columns:1fr; }
     .checklist-item .item-remark { grid-column:auto; }
 }
+
+
+/* Remarks fields: always begin at the true left text origin. */
+.category-panel textarea,
+.category-panel .item-remark {
+    text-indent: 0 !important;
+    padding-left: 9px !important;
+    white-space: pre-wrap;
+    direction: ltr;
+}

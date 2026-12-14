@@ -128,9 +128,11 @@ async function renderPage(
     pageNumber
 ) {
 
-    if (
-        !pdfDocument
-    ) {
+    if (!pdfDocument) return;
+
+    if (typeof isValidationPageAllowed === "function" &&
+        isValidationViewActive() && !isValidationPageAllowed(pageNumber)) {
+        console.warn("Blocked GFC page outside the selected room mapping:", pageNumber);
         return;
     }
 
@@ -229,8 +231,17 @@ function updatePageIndicators() {
         totalPagesElement
     ) {
 
-        totalPagesElement.textContent =
-            totalPages;
+        if (typeof isValidationViewActive === "function" &&
+            isValidationViewActive() &&
+            typeof getValidationAllowedPages === "function") {
+            const allowed = getValidationAllowedPages();
+            totalPagesElement.textContent = `${allowed.length} mapped`;
+            const pageIndex = allowed.indexOf(Number(currentPageNumber));
+            if (prevPageBtn) prevPageBtn.disabled = pageIndex <= 0;
+            if (nextPageBtn) nextPageBtn.disabled = pageIndex < 0 || pageIndex >= allowed.length - 1;
+        } else {
+            totalPagesElement.textContent = totalPages;
+        }
 
     }
 
@@ -246,13 +257,14 @@ prevPageBtn?.addEventListener(
 
         saveCurrentSKUValidation(false);
 
-        if (
-            currentPageNumber <= 1
-        ) {
-            return;
+        if (typeof getAdjacentMappedPage === "function" && isValidationViewActive()) {
+            const target = getAdjacentMappedPage(-1);
+            if (!target) return;
+            currentPageNumber = target;
+        } else {
+            if (currentPageNumber <= 1) return;
+            currentPageNumber--;
         }
-
-        currentPageNumber--;
 
         await renderPage(
             currentPageNumber
@@ -271,13 +283,14 @@ nextPageBtn?.addEventListener(
 
         saveCurrentSKUValidation(false);
 
-        if (
-            currentPageNumber >= totalPages
-        ) {
-            return;
+        if (typeof getAdjacentMappedPage === "function" && isValidationViewActive()) {
+            const target = getAdjacentMappedPage(1);
+            if (!target) return;
+            currentPageNumber = target;
+        } else {
+            if (currentPageNumber >= totalPages) return;
+            currentPageNumber++;
         }
-
-        currentPageNumber++;
 
         await renderPage(
             currentPageNumber
@@ -696,6 +709,9 @@ async function generateThumbnails(){
         wrapper.appendChild(canvas);
 
         wrapper.onclick = async ()=>{
+
+            if (typeof isValidationPageAllowed === "function" &&
+                isValidationViewActive() && !isValidationPageAllowed(i)) return;
 
             currentPageNumber = i;
 

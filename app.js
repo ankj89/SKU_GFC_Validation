@@ -110,6 +110,10 @@ async function loadQueueItem(index){
 
     renderCurrentSKU();
 
+    if (typeof applyValidationRoomPageFilter === "function") {
+        await applyValidationRoomPageFilter();
+    }
+
     await applyPrediction();
 
     updateWindowTitle();
@@ -324,193 +328,89 @@ document
 
 async function applyPrediction(){
 
-    if(!currentSKU){
-        return;
-    }
-
-
-    // =====================================
-    // ALREADY VALIDATED
-    // =====================================
-
-    const saved =
-        getValidation(
-            currentSKU.id
-        );
-
-    if(
-        saved &&
-        saved.drawingPage
-    ){
-
-        return;
-
-    }
-
-
-    // =====================================
-    // 1. PREVIOUSLY LEARNED ROOM + SKU
-    // =====================================
+    if(!currentSKU) return;
 
     const mappedPages =
         typeof getMappedPagesForRoom === "function"
             ? getMappedPagesForRoom(currentSKU.room)
             : [];
 
-    const learned =
-        predictDrawing(
-            currentSKU
-        );
-
-    const learnedPageAllowed =
-        !mappedPages.length ||
-        mappedPages.includes(Number(learned?.page));
-
-    if(
-        learned &&
-        learned.page &&
-        learnedPageAllowed
-    ){
-
-        document
-            .getElementById(
-                "drawingPage"
-            )
-            .value =
-                learned.page;
-
-
-        document
-            .getElementById(
-                "drawingPage"
-            )
-            .classList
-            .add("suggested");
-
-
-        await goToPDFPage(
-            learned.page
-        );
-
-
-        showPredictionMessage(
-            learned
-        );
-
-
+    // Strict boundary: no room mapping means no SKU-to-page search.
+    if(!mappedPages.length){
+        const pageInput = document.getElementById("drawingPage");
+        if(pageInput){
+            pageInput.value = "";
+            pageInput.classList.remove("suggested");
+        }
+        const message = document.getElementById("predictionMessage");
+        if(message){
+            message.textContent =
+                `No GFC pages are mapped to ${currentSKU.room}. Map the relevant pages in Room Configuration before running SKU page matching.`;
+        }
         return;
-
     }
 
-
-    // =====================================
-    // 2. SEARCH ENTIRE GFC
-    // =====================================
-
-    if(
-        !isGFCPageIndexReady()
-    ){
-
-        console.log(
-            "GFC page index not ready."
-        );
-
-        return;
-
+    // Already validated pages are also checked against the room's allowed pages.
+    const saved = getValidation(currentSKU.id);
+    if(saved && saved.drawingPage){
+        const savedPage = Number(saved.drawingPage);
+        if(mappedPages.includes(savedPage)){
+            return;
+        }
     }
 
+    // 1. Previously learned room + SKU, but only if its page is mapped to this room.
+    const learned = predictDrawing(currentSKU);
+    if(learned && learned.page && mappedPages.includes(Number(learned.page))){
+        const pageInput = document.getElementById("drawingPage");
+        if(pageInput){
+            pageInput.value = learned.page;
+            pageInput.classList.add("suggested");
+        }
+        await goToPDFPage(learned.page);
+        showPredictionMessage(learned);
+        return;
+    }
 
-    const result =
-        findBestGFCPage(
-            currentSKU,
-            mappedPages.length ? mappedPages : null
-        );
+    if(!isGFCPageIndexReady()){
+        console.log("GFC page index not ready.");
+        return;
+    }
 
+    // 2. Search ONLY the pages selected for this room. Never pass null / all-pages fallback.
+    const result = findBestGFCPage(currentSKU, mappedPages);
 
     if(!result){
-
-        showPredictionMessage(
-            null
-        );
-
+        showPredictionMessage(null);
         return;
-
     }
 
-
-    // =====================================
-    // LOW CONFIDENCE
-    // =====================================
-
-    if(
-        result.source ===
-        "LOW_CONFIDENCE"
-    ){
-
-        showPredictionMessage(
-            result
-        );
-
+    if(!mappedPages.includes(Number(result.page))){
+        console.warn("Blocked out-of-scope GFC page suggestion:", result.page);
+        showPredictionMessage(null);
         return;
-
     }
 
+    if(result.source === "LOW_CONFIDENCE"){
+        showPredictionMessage(result);
+        return;
+    }
 
-    // =====================================
-    // OPEN BEST PAGE
-    // =====================================
+    const pageInput = document.getElementById("drawingPage");
+    if(pageInput){
+        pageInput.value = result.page;
+        pageInput.classList.add("suggested");
+    }
 
-    document
-        .getElementById(
-            "drawingPage"
-        )
-        .value =
-            result.page;
+    await goToPDFPage(result.page);
+    showPredictionMessage(result);
 
-
-    document
-        .getElementById(
-            "drawingPage"
-        )
-        .classList
-        .add("suggested");
-
-
-    await goToPDFPage(
-        result.page
-    );
-
-
-    showPredictionMessage(
+    console.log("GFC AUTO LOOKUP (ROOM-MAPPED PAGES ONLY)", {
+        room: currentSKU.room,
+        allowedPages: mappedPages,
         result
-    );
-
-
-    console.log(
-        "GFC AUTO LOOKUP",
-        {
-            room:
-                currentSKU.room,
-
-            sku:
-                currentSKU.item,
-
-            page:
-                result.page,
-
-            score:
-                result.score,
-
-            reasons:
-                result.reasons,
-
-            candidates:
-                result.candidates
-        }
-    );
-
+    });
 }
-
 
 function showPredictionMessage(
     prediction

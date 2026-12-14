@@ -1434,3 +1434,27 @@ header h1{
 .fetch-project-row{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:12px 0}
 .fetch-project-row>div{flex:1;min-width:180px}
 .fetch-project-row input{width:100%;padding:9px;border:1px solid #ccc;border-radius:6px}
+
+
+/* SKU validation card – visual treatment only. Existing content and IDs unchanged. */
+.sku-validation-card{background:#fff;border:1px solid #d9e0ea;border-radius:14px;padding:20px;margin:18px 0 22px;box-shadow:0 1px 3px rgba(16,24,40,.04)}
+.sku-validation-heading{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.sku-validation-heading h2{margin:0;font-size:22px;color:#182235}
+.sku-validation-state{display:inline-flex;align-items:center;border-radius:8px;padding:5px 10px;background:#f1f3f6;color:#475467;font-size:14px;font-weight:600}
+.sku-validation-subtitle{margin:0 0 16px;color:#667085;font-size:15px;line-height:1.4}
+.sku-validation-card .validation-top{grid-template-columns:minmax(150px,.8fr) minmax(0,2fr);gap:18px;margin:0}
+.sku-validation-card .drawing-status-panel,.sku-validation-card #foundSection,.sku-validation-card #notFoundSection{min-width:0}
+.sku-validation-card .drawing-info-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+.sku-validation-card label{color:#667085;font-weight:600;font-size:14px}
+.sku-validation-card input:not([type="radio"]),.sku-validation-card select,.sku-validation-card textarea{width:100%;min-height:46px;border:1px solid #d7deea;border-radius:9px;padding:10px 12px;background:#fff;color:#182235;font:inherit}
+.sku-validation-card textarea{min-height:110px;resize:vertical}
+.sku-validation-card input:focus,.sku-validation-card select:focus,.sku-validation-card textarea:focus{outline:2px solid #dbe7ff;border-color:#2457d6}
+.sku-validation-card .drawing-status{gap:16px;flex-wrap:wrap}
+.sku-validation-card .drawing-status label{display:flex;align-items:center;gap:8px;color:#344054}
+.sku-validation-card input[type="radio"]{width:20px;height:20px;accent-color:#2457d6}
+.sku-validation-card #predictionMessage{font-size:12px;line-height:1.35;margin-top:5px}
+.room-page-excluded{display:none!important}
+.room-page-filter-empty{width:100%;min-height:220px;display:flex;align-items:center;justify-content:center;text-align:center;padding:28px;color:#667085;background:#fff;border:1px dashed #c8d2e1;border-radius:10px;line-height:1.5}
+#prevPageBtn:disabled,#nextPageBtn:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:900px){.sku-validation-card .validation-top{grid-template-columns:1fr}}
+@media(max-width:600px){.sku-validation-card{padding:14px}.sku-validation-card .drawing-info-grid{grid-template-columns:1fr}}

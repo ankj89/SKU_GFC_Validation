@@ -21,6 +21,87 @@ function getMappedPagesForRoom(roomName) {
     return [...new Set((entry || []).map(Number).filter(n => n > 0))].sort((a,b) => a-b);
 }
 
+
+// Validation view page boundary: only QS-mapped pages for the active SKU room.
+function getValidationAllowedPages() {
+    if (!currentSKU) return [];
+    return getMappedPagesForRoom(currentSKU.room);
+}
+
+function isValidationViewActive() {
+    const section = document.getElementById("validationSection");
+    return !!section && !section.classList.contains("hidden");
+}
+
+function isValidationPageAllowed(pageNumber) {
+    if (!isValidationViewActive() || !currentSKU) return true;
+    const allowed = getValidationAllowedPages();
+    return allowed.includes(Number(pageNumber));
+}
+
+async function applyValidationRoomPageFilter() {
+    if (!isValidationViewActive() || !currentSKU) return;
+
+    const allowed = getValidationAllowedPages();
+    const thumbnails = document.querySelectorAll("#thumbnailPanel .thumbnail");
+    thumbnails.forEach(node => {
+        const pageNo = Number(node.dataset.page);
+        node.classList.toggle("room-page-excluded", !allowed.includes(pageNo));
+        node.setAttribute("aria-hidden", allowed.includes(pageNo) ? "false" : "true");
+    });
+
+    const prev = document.getElementById("prevPageBtn");
+    const next = document.getElementById("nextPageBtn");
+    const empty = document.getElementById("roomPageFilterEmpty");
+    const canvas = document.getElementById("pdfCanvas");
+
+    if (!allowed.length) {
+        if (prev) prev.disabled = true;
+        if (next) next.disabled = true;
+        if (canvas) canvas.style.display = "none";
+        const host = document.querySelector(".pdf-scroll-container");
+        if (host && !empty) {
+            const msg = document.createElement("div");
+            msg.id = "roomPageFilterEmpty";
+            msg.className = "room-page-filter-empty";
+            msg.textContent = `No GFC pages mapped to ${currentSKU.room}. Return to Room Configuration and select the relevant pages.`;
+            host.appendChild(msg);
+        } else if (empty) {
+            empty.textContent = `No GFC pages mapped to ${currentSKU.room}. Return to Room Configuration and select the relevant pages.`;
+        }
+        const indicator = document.getElementById("totalPages");
+        if (indicator) indicator.textContent = "0 mapped";
+        return;
+    }
+
+    if (empty) empty.remove();
+    if (canvas) canvas.style.display = "";
+
+    const current = Number(document.getElementById("currentPage")?.textContent || 0);
+    let target = current;
+    if (!allowed.includes(current)) target = allowed[0];
+
+    if (typeof renderPage === "function" && target > 0) {
+        currentPageNumber = target;
+        await renderPage(target);
+    }
+
+    const currentIndex = allowed.indexOf(target);
+    if (prev) prev.disabled = currentIndex <= 0;
+    if (next) next.disabled = currentIndex < 0 || currentIndex >= allowed.length - 1;
+
+    const indicator = document.getElementById("totalPages");
+    if (indicator) indicator.textContent = `${allowed.length} mapped`;
+}
+
+function getAdjacentMappedPage(direction) {
+    const allowed = getValidationAllowedPages();
+    if (!allowed.length) return null;
+    const index = allowed.indexOf(Number(currentPageNumber));
+    if (index < 0) return direction > 0 ? allowed[0] : allowed[allowed.length - 1];
+    return allowed[index + direction] || null;
+}
+
 function normalizeRoomMapName(value) {
     return String(value || "").trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ");
 }
@@ -71,6 +152,7 @@ function populateRoomMappingDropdown() {
     if (rooms.includes(previous)) select.value = previous;
     renderRoomPageCards();
     renderSiteReferenceForSelectedRoom();
+    if (isValidationViewActive() && currentSKU) applyValidationRoomPageFilter();
 }
 
 function getSelectedMappingRoom() {

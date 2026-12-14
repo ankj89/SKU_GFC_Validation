@@ -227,6 +227,48 @@ function renderRoomPageCards() {
             slot.appendChild(clone);
         }
     });
+
+    // High-resolution PDF preview on hover/focus; do not upscale the tiny card canvas.
+    let preview = document.getElementById("roomPageHoverPreview");
+    if (!preview) {
+        preview = document.createElement("div");
+        preview.id = "roomPageHoverPreview";
+        preview.className = "room-page-hover-preview";
+        preview.innerHTML = '<div class="room-page-hover-title"></div><canvas></canvas>';
+        document.body.appendChild(preview);
+    }
+    let previewTimer = null;
+    const hidePreview = () => {
+        clearTimeout(previewTimer);
+        preview.classList.remove("visible");
+    };
+    container.querySelectorAll("[data-room-page]").forEach(card => {
+        const showPreview = async event => {
+            const pageNo = Number(card.dataset.roomPage);
+            const rect = card.getBoundingClientRect();
+            preview.querySelector(".room-page-hover-title").textContent = `GFC · Page ${pageNo}`;
+            preview.style.left = `${Math.min(Math.max(12, rect.left), window.innerWidth - 590)}px`;
+            preview.style.top = `${Math.min(Math.max(12, rect.top - 10), window.innerHeight - 470)}px`;
+            preview.classList.add("visible");
+            const canvas = preview.querySelector("canvas");
+            canvas.width = 10; canvas.height = 10;
+            try {
+                if (typeof renderGFCPagePreview === "function") {
+                    await renderGFCPagePreview(pageNo, canvas);
+                }
+            } catch (error) {
+                console.warn("High-resolution page preview unavailable", error);
+            }
+        };
+        card.addEventListener("mouseenter", event => {
+            clearTimeout(previewTimer);
+            previewTimer = setTimeout(() => showPreview(event), 180);
+        });
+        card.addEventListener("mouseleave", hidePreview);
+        card.addEventListener("focus", showPreview);
+        card.addEventListener("blur", hidePreview);
+    });
+
     container.querySelectorAll("[data-room-page]").forEach(button => {
         button.addEventListener("click", () => {
             const page = Number(button.dataset.roomPage);
@@ -314,39 +356,123 @@ function escapeRoomHtml(value) {
     }[ch]));
 }
 
+
+function normalizeInsightCell(value) {
+    return String(value || "").replace(/\s+/g, " ").replace(/[•·]\s*/g, " ").trim();
+}
+
+async function extractSiteInsightsSection(pdf) {
+    const pages = [];
+    let inInsights = false;
+    for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+        const page = await pdf.getPage(pageNo);
+        const content = await page.getTextContent();
+        const items = (content.items || []).filter(item => (item.str || "").trim());
+        const pageText = items.map(item => item.str).join(" ").replace(/\s+/g, " ");
+        if (/Insights\s*\(\s*Design\s*,?\s*Cost\s*,?\s*Execution\s*\)/i.test(pageText)) inInsights = true;
+        if (inInsights && /Society\s*&\s*Work\s*Environment\s*Constraints/i.test(pageText)) break;
+        if (inInsights) pages.push({ pageNo, items });
+    }
+
+    const records = [];
+    let activeRoom = "";
+    let current = null;
+    const pushCurrent = () => {
+        if (!current) return;
+        const record = {
+            room: activeRoom || "Society & Work Environment",
+            insight: normalizeInsightCell(current.insight),
+            type: normalizeInsightCell(current.type),
+            category: normalizeInsightCell(current.category),
+            remarks: normalizeInsightCell(current.remarks),
+            sourcePage: current.sourcePage
+        };
+        if (record.insight || record.type || record.category || record.remarks) records.push(record);
+        current = null;
+    };
+
+    const roomHeading = text => {
+        const clean = normalizeInsightCell(text).replace(/:$/, "");
+        return /^(Society\s*&\s*Work\s*Environment|Living Room|Kitchen|Bedroom\s*\d+|Bathroom\s*\d+|Balcony)$/i.test(clean)
+            ? clean.replace(/\s+/g, " ")
+            : "";
+    };
+
+    for (const pageInfo of pages) {
+        // PDF.js coordinates are converted into visual text lines, top to bottom.
+        const lines = [];
+        for (const item of pageInfo.items) {
+            const x = Number(item.transform?.[4] || 0);
+            const y = Number(item.transform?.[5] || 0);
+            let line = lines.find(entry => Math.abs(entry.y - y) < 2.8);
+            if (!line) {
+                line = { y, parts: [] };
+                lines.push(line);
+            }
+            line.parts.push({ x, text: item.str || "" });
+        }
+        lines.sort((a,b) => b.y - a.y);
+        for (const line of lines) {
+            line.parts.sort((a,b) => a.x - b.x);
+            const fullLine = normalizeInsightCell(line.parts.map(part => part.text).join(" "));
+            if (!fullLine) continue;
+
+            const heading = roomHeading(fullLine);
+            if (heading) {
+                pushCurrent();
+                activeRoom = heading;
+                continue;
+            }
+            if (/^(SNo|Insight|Type|Category|Remarks)$/i.test(fullLine)) continue;
+
+            const first = line.parts[0];
+            const firstText = normalizeInsightCell(first?.text);
+            const isSerial = first && first.x < 82 && /^\d{1,2}$/.test(firstText);
+            if (isSerial) {
+                pushCurrent();
+                current = { insight: "", type: "", category: "", remarks: "", sourcePage: pageInfo.pageNo };
+            }
+            if (!current) continue;
+
+            for (const part of line.parts) {
+                const value = normalizeInsightCell(part.text);
+                if (!value || /^\d{1,2}$/.test(value) && part.x < 82) continue;
+                if (part.x < 80) continue;
+                if (part.x < 360) current.insight += (current.insight ? " " : "") + value;
+                else if (part.x < 465) current.type += (current.type ? " " : "") + value;
+                else if (part.x < 630) current.category += (current.category ? " " : "") + value;
+                else current.remarks += (current.remarks ? " " : "") + value;
+            }
+        }
+    }
+    pushCurrent();
+    return records;
+}
+
 async function handleSiteReportUpload(file) {
     if (!file) return;
+    const status = document.getElementById("siteReportStatus");
     try {
         const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-        const chunks = [];
-        for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
-            const page = await pdf.getPage(pageNo);
-            const content = await page.getTextContent();
-            const text = content.items.map(item => item.str || "").join(" ").replace(/\s+/g, " ").trim();
-            if (text) chunks.push({ page: pageNo, text });
-        }
-        siteReportChunks = chunks;
+        const insights = await extractSiteInsightsSection(pdf);
+        siteReportChunks = insights;
         siteReportFileName = file.name;
-        document.getElementById("siteReportStatus").textContent =
-            `${file.name} · ${pdf.numPages} pages · ${chunks.length} text pages extracted`;
+        if (status) status.textContent = `${file.name} · ${insights.length} insight(s) extracted from the Insights section only`;
         renderSiteReferenceForSelectedRoom();
         renderSiteReferenceForCurrentRoom();
     } catch (error) {
-        console.error("Site report extraction failed", error);
-        document.getElementById("siteReportStatus").textContent = "Could not read report. Check that it is a valid PDF.";
+        console.error("Site report Insights extraction failed", error);
+        if (status) status.textContent = "Could not extract the Insights section. Check that the PDF contains selectable text.";
     }
 }
 
 function getRoomReportChunks(roomName) {
     const room = normalizeRoomMapName(roomName);
     if (!room) return [];
-    const terms = [room];
-    const bed = room.match(/^bedroom\s+(\d+)$/);
-    if (bed) terms.push("bed " + bed[1], "bedroom 0" + bed[1]);
-    return siteReportChunks.filter(chunk => {
-        const text = normalizeRoomMapName(chunk.text);
-        return terms.some(term => term && text.includes(term));
-    });
+    return siteReportChunks.filter(record =>
+        normalizeRoomMapName(record.room) === room ||
+        normalizeRoomMapName(record.room) === "society & work environment"
+    );
 }
 
 function renderReportInsights(roomName, targetId) {
@@ -356,14 +482,23 @@ function renderReportInsights(roomName, targetId) {
         target.innerHTML = '<span class="muted-note">No site report uploaded.</span>';
         return;
     }
-    const chunks = getRoomReportChunks(roomName);
-    if (!chunks.length) {
-        target.innerHTML = '<div class="site-report-warning">No explicit text match for this room was detected. Review the source report manually; no site condition has been inferred.</div>';
+    const records = getRoomReportChunks(roomName);
+    if (!records.length) {
+        target.innerHTML = '<div class="site-report-warning">No Insights were identified for this room in the uploaded report.</div>';
         return;
     }
-    target.innerHTML = chunks.slice(0, 8).map(chunk =>
-        `<article class="site-insight"><b>Source report · Page ${chunk.page}</b><p>${escapeRoomHtml(chunk.text.slice(0, 850))}</p></article>`
-    ).join("");
+    const society = records.filter(record => normalizeRoomMapName(record.room) === "society & work environment");
+    const roomRecords = records.filter(record => normalizeRoomMapName(record.room) !== "society & work environment");
+    const renderRecord = record => `<article class="site-insight">
+      <p>${escapeRoomHtml(record.insight || "Insight not identified")}</p>
+      <div class="site-insight-meta"><span><b>Type:</b> ${escapeRoomHtml(record.type || "Not identified")}</span>
+      <span><b>Category:</b> ${escapeRoomHtml(record.category || "Not identified")}</span></div>
+      ${record.remarks ? `<p class="site-insight-remarks"><b>Remarks:</b> ${escapeRoomHtml(record.remarks)}</p>` : ""}
+      <small>Source report · Page ${record.sourcePage}</small>
+    </article>`;
+    target.innerHTML =
+        (society.length ? `<h5>Society & Work Environment</h5>${society.map(renderRecord).join("")}` : "") +
+        (roomRecords.length ? `<h5>${escapeRoomHtml(roomName)} insights</h5>${roomRecords.map(renderRecord).join("")}` : "");
 }
 
 function handleSitePhotos(files) {

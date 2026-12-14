@@ -95,6 +95,12 @@ async function handleBOQPDFImport(
 
         }
 
+        const uploadMeta = window.currentBOQUploadMeta || {};
+        rows.forEach(row => {
+            row.pid = uploadMeta.pid || row.pid || "";
+            row.rfvId = uploadMeta.rfvId || row.rfvId || "";
+        });
+
         sourceRows =
             rows;
 

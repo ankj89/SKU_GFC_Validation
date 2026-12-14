@@ -621,9 +621,15 @@ if (boqPdfInput) {
                 return;
             }
 
-           await handleBOQPDFImport(
-    file
-);
+            const pid = document.getElementById("boqPidInput")?.value.trim() || "";
+            const rfvId = document.getElementById("boqRfvIdInput")?.value.trim() || "";
+            if (!pid || !rfvId) {
+                alert("Please enter both PID and RFV ID before uploading the BOQ PDF.");
+                e.target.value = "";
+                return;
+            }
+            window.currentBOQUploadMeta = { pid, rfvId };
+            await handleBOQPDFImport(file);
 
         }
     );

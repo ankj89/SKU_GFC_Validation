@@ -84,11 +84,15 @@
 <hr>
 
 <h3>OR Upload converted BOQ PDF file</h3>
-
+<div class="boq-pdf-metadata">
+  <div><label for="boqPidInput">PID</label><input id="boqPidInput" type="text" placeholder="Enter PID" autocomplete="off"></div>
+  <div><label for="boqRfvIdInput">RFV ID</label><input id="boqRfvIdInput" type="text" placeholder="Enter RFV ID" autocomplete="off"></div>
+</div>
 <input
     type="file"
     id="boqPdfInput"
-    accept=".pdf">
+    accept=".pdf,application/pdf">
+<p class="muted-note">PID and RFV ID are required for BOQ PDF import. Parsed BOQ rows will be tagged with these identifiers and loaded into Project Master review.</p>
 
 <div class="project-reference-uploads">
   <h3>Project reference documents</h3>

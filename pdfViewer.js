@@ -120,6 +120,20 @@ await generateThumbnails();
 
 }
 
+
+// Render a high-resolution page preview for room-mapping hover cards.
+// Uses the original PDF page, not the low-resolution navigation thumbnail.
+async function renderGFCPagePreview(pageNumber, canvas) {
+    if (!pdfDocument || !canvas) return false;
+    const page = await pdfDocument.getPage(Number(pageNumber));
+    const viewport = page.getViewport({ scale: 1.8 });
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const context = canvas.getContext("2d", { alpha: false });
+    await page.render({ canvasContext: context, viewport }).promise;
+    return true;
+}
+
 // =========================================
 // RENDER PAGE
 // =========================================

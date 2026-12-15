@@ -235,26 +235,32 @@ pcc_roomwise:
 
     ]},
 
-    falseCeiling_fullhome: 
-    {drawingLevel : "FULL_HOME",
-     checklist : 
-        [
+   falseCeiling_fullhome: {
+    drawingLevel: "FULL_HOME",
 
-        "Ceiling plan Layout shown with clear dimensions",
-        "Any curvature , radius and dimension is showm",
-        "False Ceiling type mentioned with Legends (gypsum/POP/grid/pvc etc)",
-        "Ceiling Sections shown: horizontal & vertical cuts with clear dimensions and drop",
-        "False Ceiling levels/drops Mentioned on plan and matches with the legends", 
-        "Band Size Mentioned with clear dimension",
-        "Cove Width and section shown with clear dimensions",
-        "Cove levels Mentioned on plan and matches with legends",
-        "Beam Locations hatch Shown ",
-        "Wardrobe height clash checked",
-        "AC location shown",
-        "AC pelmet/pocket marked with clear dimensions",
-        "Curtain Pelmet/pocket marked with clear dimensions"
+    checklist: [
+        "Ceiling plan layout shown with clear dimensions and band widths",
+        "Any curvature, radius and XY coordinates shown",
+        "False Ceiling type mentioned with legends (gypsum/POP/grid/PVC etc.)",
+        "Ceiling and Cove sections shown: horizontal & vertical cuts with clear dimensions and drop",
+        "False Ceiling and cove levels/drops mentioned on plan and matching with the legends",
+        "Beam locations hatch shown",
+        "Sprinkler and smoke detectors points shown in plan",
+        "AC location shown in plan",
+        "AC pelmet or pocket shown with clear dimensions in plan",
+        "Curtain pelmet or pocket marked with clear dimensions in plan"
+    ],
 
-    ]},
+    coordinationChecklist: [
+        "False ceiling levels coordinated with beam depths",
+        "False ceiling levels coordinated with sprinkler head depth",
+        "Sprinkler packing/boxing shown",
+        "Wardrobe height and placement coordinated with false ceiling levels and band size",
+        "AC indoor unit location coordinated with false ceiling design and required installation clearance",
+        "AC pocket coordinated with AC unit dimensions, access and required clearance",
+        "Curtain pelmet/pocket coordinated with curtain track, window and wardrobe positions"
+    ]
+},
 
     Pelmet: {drawingLevel : "ROOM",
         checklist :[

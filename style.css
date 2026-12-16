@@ -1977,3 +1977,126 @@ header h1{
     #skuValidationBody .sku-validation-content { grid-template-columns: 1fr; }
     #skuValidationBody .current-summary { margin-top: 12px; height: auto; }
 }
+
+
+/* v13 multi-docket mapping, dual drawing review and annotation tools */
+.drawing-set-filter {
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1fr) auto minmax(180px, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  margin: 14px 0;
+}
+.drawing-set-filter label { font-weight: 650; color: #334155; }
+.drawing-set-filter select { min-width: 0; }
+.room-page-card .room-page-text { display: block; white-space: normal; overflow-wrap: anywhere; }
+.drawing-canvas-wrap,
+.modular-validation-canvas-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow: auto;
+  max-height: 68vh;
+  background: #eef1f5;
+}
+.drawing-canvas-wrap #pdfCanvas,
+.modular-validation-canvas-wrap #modularValidationCanvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.drawing-annotation-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.modular-validation-viewer {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid #d7dfeb;
+  border-radius: 12px;
+  background: #fff;
+}
+.drawing-viewer-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.drawing-viewer-heading h3 { margin: 0 0 8px; }
+.modular-validation-canvas-wrap {
+  min-height: 180px;
+  max-height: 58vh;
+}
+.validation-doc-select { margin: 6px 0 10px; max-width: 100%; }
+.drawing-annotation-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #d7dfeb;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.drawing-annotation-toolbar select,
+.drawing-annotation-toolbar input[type="color"] {
+  min-height: 36px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 4px 8px;
+  background: white;
+}
+.checklist-subsection {
+  margin: 12px 0 18px;
+  padding: 10px;
+  border: 1px solid #e0e6ef;
+  border-radius: 9px;
+}
+.checklist-subsection-heading {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  font-size: 1rem;
+  border-radius: 6px;
+  background: #f1f5f9;
+}
+.coordination-checklist .checklist-subsection-heading {
+  color: #155e75;
+  background: #ecfeff;
+}
+@media (max-width: 850px) {
+  .drawing-set-filter { grid-template-columns: 1fr; }
+  .drawing-annotation-toolbar { align-items: stretch; }
+}
+
+
+.room-completion-summary {
+  margin: 14px 0;
+  padding: 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+}
+.room-completion-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.room-completion-heading h2 { margin: 0 0 4px; }
+.room-completion-heading p { margin: 0; color: #64748b; }
+.room-summary-kpis { display:flex; gap:12px; flex-wrap:wrap; margin:14px 0; }
+.room-summary-kpis span { padding:8px 12px; background:#f1f5f9; border-radius:8px; }
+.room-summary-table { width:100%; border-collapse:collapse; }
+.room-summary-table th,.room-summary-table td { padding:9px; border:1px solid #e2e8f0; text-align:left; vertical-align:top; }
+.room-summary-table th { background:#f8fafc; }
+@media(max-width:700px) {
+  .room-summary-table { display:block; overflow-x:auto; }
+}

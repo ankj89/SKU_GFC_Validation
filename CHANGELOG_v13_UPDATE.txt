@@ -1,0 +1,47 @@
+GFC VALIDATION v13 UPDATE – MULTI-DOCKET / ANNOTATIONS / COORDINATION
+=====================================================================
+
+Baseline: GFC_Validation_BASELINE_v13.zip
+This update is built directly from v13.
+
+Implemented:
+1. Multiple GFC PDF uploads and multiple Modular Docket PDF uploads.
+2. Each PDF docket has its own identity, filename and page numbering.
+3. Room-wise mapping is independent for each GFC/Modular document.
+4. Full-home page mapping is retained and supported for each docket.
+5. Room Configuration preview renders pages from the selected drawing set/document.
+6. GFC and Modular mapped pages are displayed in separate validation viewers.
+7. Drawing annotation tools: freehand, arrow, rectangle and text note.
+8. Annotations are saved in browser IndexedDB, scoped to project ID + document ID + page.
+9. Annotated PDF export downloads a separate marked-up PDF for each uploaded docket.
+10. Category Checklist and Coordination Checklist are displayed separately.
+11. Added coordination checks for false ceiling, electrical, pelmet, storage, wall finishes,
+    plumbing, tiling/flooring, TV units, windows/doors and demolition/new-wall categories.
+12. Room completion summary displays missing checklist items, SKU, BOQ quantity and GFC
+    visible quantity, with an Edit Room Validation action.
+13. Excel/PDF report summaries identify coordination failures separately.
+
+Modified files:
+- index.html
+- style.css
+- checklistEngine.js
+- checklistConfig.js
+- reportGenerator.js
+- excelExport.js
+
+Added:
+- drawingSets.js
+
+Preserved:
+- Existing BOQ import/parser files
+- Existing GFC indexing and lookup modules
+- Existing room/site reference module
+- Existing validation queue and core application modules
+- Nested GFC_Validation_V2-main.zip
+
+Important implementation note:
+- Uploaded PDF bytes and annotation records are persisted in browser IndexedDB under the
+  current project ID. They remain available in the same browser/profile. This is not a
+  cloud sync mechanism or a portable project archive.
+- Exported annotated PDFs are standalone downloads; original PDFs are not overwritten.
+- Browser end-to-end testing with actual project PDFs is still required.

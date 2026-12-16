@@ -240,7 +240,7 @@ function buildCategoryValidationExcel(record){
             return;
         }
 
-        lines.push("• "+item.title);
+        lines.push("• "+(item.section === "coordination" ? "Coordination – " : "")+item.title);
 
         if(item.remark && item.remark.trim()){
 
@@ -540,7 +540,7 @@ function buildChecklistSummaryExcel(
             item => {
 
                lines.push(
-    `• ${item.title}`
+    `• ${item.section === "coordination" ? "Coordination – " : ""}${item.title}`
 );
 
 if (

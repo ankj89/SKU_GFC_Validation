@@ -399,6 +399,7 @@ function buildCategoryValidationExcel(record){
 
     let text =
         "• " +
+        (item.section === "coordination" ? "Coordination – " : "") +
         formatChecklistFailure(item.title);
 
     if(item.remark && item.remark.trim()){

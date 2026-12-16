@@ -18,6 +18,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 
 </head>
 
@@ -99,8 +100,16 @@
   <div class="project-reference-grid">
     <div class="upload-card">
       <h3>GFC Drawing PDF</h3>
-      <input type="file" id="gfcPdfInput" accept=".pdf,application/pdf">
+      <input type="file" id="gfcPdfInput" accept=".pdf,application/pdf" multiple>
+      <p class="muted-note">Upload one or more GFC drawing PDFs. Each file is retained as a separate docket.</p>
+      <div id="gfcUploadStatus" class="file-status">No GFC docket uploaded.</div>
       <p class="muted-note">Upload the complete GFC drawing set. The same PDF will be used for room-wise page mapping and GFC validation.</p>
+    </div>
+    <div class="upload-card">
+      <h3>Modular Docket PDFs</h3>
+      <input type="file" id="modularPdfInput" accept=".pdf,application/pdf" multiple>
+      <p class="muted-note">Upload one or more modular/woodwork docket PDFs. Pages can be mapped independently for each room.</p>
+      <div id="modularUploadStatus" class="file-status">No modular docket uploaded.</div>
     </div>
     <div class="upload-card">
       <h3>Site Validation Report PDF</h3>
@@ -218,7 +227,16 @@
          <button type="button" id="oneRoomMode" class="secondary-btn">One room at a time</button>
          <button type="button" id="nextMappingRoomBtn" class="primary-btn">Next room →</button>
        </div>
-       <h3 id="roomPageMappingTitle">Upload the GFC drawing PDF to start mapping</h3>
+       <div class="drawing-set-filter">
+        <label for="drawingSetTypeSelect">Drawing set</label>
+        <select id="drawingSetTypeSelect" class="room-select">
+          <option value="GFC">GFC Dockets</option>
+          <option value="MODULAR">Modular Dockets</option>
+        </select>
+        <label for="drawingDocumentSelect">PDF docket</label>
+        <select id="drawingDocumentSelect" class="room-select"></select>
+      </div>
+      <h3 id="roomPageMappingTitle">Upload drawing PDFs to start mapping</h3>
         <div class="room-page-tools">
           <input type="search" id="roomPageSearch" placeholder="Search by page number, room, category or SKU">
           <span id="roomPageFilterCount" class="muted-note"></span>
@@ -292,14 +310,44 @@
 
     <div id="thumbnailPanel" class="thumbnail-panel thumbnail-source-only" aria-hidden="true"></div>
 
-    <div class="pdf-scroll-container">
-
+    <div class="pdf-scroll-container drawing-canvas-wrap" id="gfcDrawingCanvasWrap">
         <canvas id="pdfCanvas"></canvas>
-
+        <canvas id="gfcAnnotationCanvas" class="drawing-annotation-layer"></canvas>
     </div>
 
 </div>
 
+        <section class="modular-validation-viewer">
+          <div class="drawing-viewer-heading">
+            <h3>Modular Docket – <span id="modularValidationPageLabel">Not selected</span></h3>
+            <div class="drawing-viewer-controls">
+              <button type="button" id="modularPrevPageBtn" class="secondary-btn">Previous</button>
+              <button type="button" id="modularNextPageBtn" class="secondary-btn">Next</button>
+            </div>
+          </div>
+          <div class="modular-validation-canvas-wrap">
+            <canvas id="modularValidationCanvas"></canvas>
+            <canvas id="modularAnnotationCanvas" class="drawing-annotation-layer"></canvas>
+          </div>
+        </section>
+        <section class="drawing-annotation-toolbar" aria-label="Drawing annotation tools">
+          <b>Drawing annotations</b>
+          <select id="annotationTargetSelect" aria-label="Annotation drawing">
+            <option value="GFC">GFC drawing</option>
+            <option value="MODULAR">Modular docket</option>
+          </select>
+          <select id="annotationToolSelect" aria-label="Annotation tool">
+            <option value="pen">Freehand</option>
+            <option value="arrow">Arrow</option>
+            <option value="rectangle">Rectangle</option>
+            <option value="text">Text note</option>
+          </select>
+          <input type="color" id="annotationColorInput" value="#e11d48" aria-label="Annotation colour">
+          <button type="button" id="undoAnnotationBtn" class="secondary-btn">Undo</button>
+          <button type="button" id="clearAnnotationBtn" class="secondary-btn">Clear page markups</button>
+          <button type="button" id="exportAnnotatedPdfsBtn" class="primary-btn">Export annotated drawing PDFs</button>
+          <span id="annotationStatus" class="muted-note">Markups are saved automatically with this project.</span>
+        </section>
         <section class="validation-site-reference">
           <h3>Site reference – <span id="siteReferenceRoomName">—</span></h3>
           <div class="site-reference-block"><h4>Site report insights</h4><div id="validationSiteReportInsights"><span class="muted-note">No site report uploaded.</span></div></div>
@@ -335,6 +383,14 @@
     </button>
 
 </div>
+
+        <section id="roomCompletionSummary" class="room-completion-summary hidden">
+          <div class="room-completion-heading">
+            <div><h2 id="roomCompletionTitle">Room Validation Summary</h2><p>Outstanding drawing and checklist items for this room.</p></div>
+            <button type="button" id="editRoomValidationBtn" class="primary-btn">Edit Room Validation</button>
+          </div>
+          <div id="roomCompletionSummaryContent"></div>
+        </section>
 
         <!-- ================= CURRENT SKU ================= -->
 
@@ -576,6 +632,7 @@
 
 <script src="app.js"></script>
 <script src="roomSiteIntegration.js"></script>
+<script src="drawingSets.js"></script>
 
 <div id="jumpModal" class="jump-modal hidden">
 

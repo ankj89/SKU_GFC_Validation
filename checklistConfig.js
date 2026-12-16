@@ -308,6 +308,12 @@ pcc_roomwise:
         "RCC wall hatch shown and clash checked",
         "Accessibility for wiring Checked",
         "Beam & col hatch shown and clash checked"
+    ],
+    coordinationChecklist: [
+        "Wall light and fixture positions coordinated with panelling, mirrors and decorative trims",
+        "Electrical points coordinated with modular furniture, loose furniture and wardrobe",
+        "RCC walls, beams and columns checked for feasibility of routing and fixing",
+        "Wiring access and maintenance access coordinated with finished wall treatments"
     ]},
 
     electricalWall_AC: {drawingLevel : "ROOM",
@@ -353,7 +359,13 @@ pcc_roomwise:
         "Bed location /area hacth shown and clash checked",
         "Fan & light clash checked for shodow effect",
         "All Fixture Legend shown"
-
+    ],
+    coordinationChecklist: [
+        "Light and fan locations coordinated with sprinkler heads and smoke detectors",
+        "Light and fan positions coordinated with false ceiling levels, coves and ceiling drops",
+        "Light positions coordinated with wardrobe, bed, loose furniture and TV unit",
+        "Fan blade clearance and light shadow effects checked together",
+        "Track lights, profiles and fixtures coordinated with ceiling pockets and pelmets"
     ]},
 
      electricalCeiling_fan_fullhome:
@@ -386,8 +398,12 @@ pcc_roomwise:
         "Fixture Locations shown with xy co-ordinates",
         "Drain Points Shown on plan wiyh xy co-ordinats",
         "Waterproofing area Shown on floor and wall"
-
-    ]},
+        ],
+        coordinationChecklist: [
+          "Kitchen plumbing points coordinated with modular kitchen carcass and sink cabinet",
+          "Water supply and drainage coordinated with appliances and countertop cut-outs",
+          "Pipe routes coordinated with RCC walls, beams and site constraints"
+        ]},
     
      bathroomplumbing: {
          drawingLevel : "ROOM",
@@ -405,8 +421,13 @@ pcc_roomwise:
         "Shower cubicle clash checked",
         "Vanity/furniture clash checked",
         "Fixture heights are as per interior standards"
-
-    ]},
+        ],
+        coordinationChecklist: [
+          "Plumbing fixtures coordinated with vanity, mirror, storage and bathroom furniture",
+          "Shower fittings and drains coordinated with shower partition and door swing",
+          "Water supply and drainage routes checked against RCC walls and structural constraints",
+          "Fixture locations coordinated with wall/floor tiles, niches and waterproofing"
+        ]},
 
     painting_fullhouse:{
         drawingLevel : "FULL_HOUSE",

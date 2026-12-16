@@ -100,6 +100,7 @@ function populateChecklist(savedChecklist){
                 item.querySelector(".checklist-title").textContent;
 
             if(title!==saved.title) return;
+            if(saved.section && (item.dataset.checklistSection || "category") !== saved.section) return;
 
             const radio =
                 item.querySelector(
@@ -126,51 +127,104 @@ function populateChecklist(savedChecklist){
 // CATEGORY BLOCK
 // =========================================
 
-function createCategoryBlock(
-category
-) {
 
-const checklist =
-    CHECKLIST_CONFIG[
-        category
-    ]?.checklist || [];
-
-if (!checklist) {
-    return document.createElement("div");
+function getCategoryCoordinationChecks(category) {
+    const key = String(category || "").toLowerCase();
+    const rules = [
+        [/falseceiling/, [
+            "False ceiling levels coordinated with beam depths and site constraints",
+            "Sprinkler and smoke detector positions coordinated with ceiling layout and coverage",
+            "Fan and light positions coordinated with ceiling levels, wardrobe and furniture",
+            "Wardrobe height coordinated with ceiling drops and bands",
+            "AC unit, AC pocket and curtain pelmet coordinated with unit dimensions, tracks and access"
+        ]],
+        [/electricalceiling_lights/, [
+            "Light locations coordinated with false ceiling levels, coves and drops",
+            "Light locations coordinated with sprinklers and smoke detectors",
+            "Light locations coordinated with fan blade clearance and shadow effect",
+            "Light positions coordinated with bed, wardrobe and loose furniture"
+        ]],
+        [/electricalceiling_fan/, [
+            "Fan location and blade sweep coordinated with lights, sprinklers and smoke detectors",
+            "Fan blade clearance coordinated with wardrobe, bed and loose furniture",
+            "Fan height coordinated with false ceiling levels and ceiling drops"
+        ]],
+        [/electricalwall/, [
+            "Electrical points coordinated with RCC walls, beams and columns",
+            "Switchboards and points coordinated with modular furniture and wardrobe dimensions",
+            "Electrical points coordinated with wall panelling, trims, mouldings and decorative finishes",
+            "Point locations checked for access, operation and future maintenance"
+        ]],
+        [/pelmet/, [
+            "AC pelmet coordinated with AC unit dimensions, piping, installation and service access",
+            "Curtain pelmet coordinated with curtain track, window, curtains and wardrobe",
+            "Pelmet pocket coordinated with false ceiling levels and adjacent wall finishes"
+        ]],
+        [/(wardrobe|storage|shoeStorage|anyStorages)/, [
+            "Furniture dimensions coordinated with electrical switches, sockets and wall lights",
+            "Furniture height coordinated with false ceiling, beams and pelmets",
+            "Furniture depth and opening clearance coordinated with doors and adjacent furniture",
+            "Back panels, service access and appliance provisions coordinated with electrical/plumbing points"
+        ]],
+        [/(wallpanelling|mirrorpanelling|trim|moulding)/, [
+            "Panelling and trim layout coordinated with electrical modules and wall lights",
+            "Panelling thickness coordinated with RCC walls, door frames and adjacent finishes",
+            "Panelling layout coordinated with furniture, mirrors and access requirements"
+        ]],
+        [/(plumbing|vanity)/, [
+            "Plumbing points coordinated with vanity, modular furniture and fixture dimensions",
+            "Water supply and drainage coordinated with appliances, countertop and cabinetry",
+            "Pipe routes checked against RCC walls, beams and site constraints",
+            "Fixtures coordinated with shower partitions, door swings, tiles and waterproofing"
+        ]],
+        [/(walltiling|flooring|skirting)/, [
+            "Tile and finish layout coordinated with electrical cut-outs and plumbing fixtures",
+            "Levels coordinated with thresholds, adjacent flooring, door shutters and floor drains",
+            "Skirting and finish transitions coordinated with fixed furniture and wall panelling"
+        ]],
+        [/(tvunit)/, [
+            "TV and data points coordinated with TV size, mounting height and wall backing",
+            "Electrical points coordinated with TV unit cabinetry, shelves and ventilation",
+            "TV unit coordinated with wall panelling, AC, furniture and viewing clearance"
+        ]],
+        [/(slidingdoor|upvcwindow|aluminiumwindow|window)/, [
+            "Frame and shutter clearances coordinated with curtains, pelmets and adjacent furniture",
+            "Electrical points and switches coordinated with opening, handle and access zones",
+            "Opening dimensions coordinated with flooring, skirting and finished wall thickness"
+        ]],
+        [/(demolition|newwall)/, [
+            "Proposed demolition/new wall checked against RCC/structural elements and services",
+            "Wall changes coordinated with adjacent doors, furniture, electrical and plumbing routes"
+        ]]
+    ];
+    const match = rules.find(([pattern]) => pattern.test(key));
+    return match ? match[1] : [];
 }
 
-const block =
-    document.createElement(
-        "div"
-    );
+function createCategoryBlock(category) {
+    const config = CHECKLIST_CONFIG[category] || {};
+    const checklist = config.checklist || [];
+    const coordination = config.coordinationChecklist || getCategoryCoordinationChecks(category);
+    const block = document.createElement("div");
+    block.className = "category-block";
+    block.dataset.category = category;
+    block.innerHTML = `<div class="category-header">${formatCategoryName(category)}</div>`;
 
-block.className =
-    "category-block";
-
-block.dataset.category =
-    category;
-
-block.innerHTML =
-
-    `<div class="category-header">
-        ${formatCategoryName(category)}
-    </div>`;
-
-checklist.forEach(item => {
-
-    block.appendChild(
-        createChecklistItem(
-            category,
-            item
-        )
-    );
-
-});
-
-return block;
-
+    const appendSection = (sectionName, items, sectionKey) => {
+        if (!items.length) return;
+        const section = document.createElement("section");
+        section.className = `checklist-subsection ${sectionKey === "coordination" ? "coordination-checklist" : "technical-checklist"}`;
+        const heading = document.createElement("h4");
+        heading.className = "checklist-subsection-heading";
+        heading.textContent = sectionName;
+        section.appendChild(heading);
+        items.forEach(item => section.appendChild(createChecklistItem(category, item, sectionKey)));
+        block.appendChild(section);
+    };
+    appendSection("Category Checklist", checklist, "category");
+    appendSection("Coordination Checklist", coordination, "coordination");
+    return block;
 }
-
 
 // =========================================
 // CHECKLIST ITEM
@@ -178,7 +232,8 @@ return block;
 
 function createChecklistItem(
     category,
-    item
+    item,
+    sectionKey = "category"
 ) {
 
     const wrapper =
@@ -188,11 +243,12 @@ function createChecklistItem(
 
     wrapper.className =
         "checklist-item";
+    wrapper.dataset.checklistSection = sectionKey;
 
     const safeId =
         createSafeId(
             category,
-            item
+            sectionKey + "_" + item
         );
 
     wrapper.innerHTML = `
@@ -283,6 +339,8 @@ rows.push({
     id: radio.name,
 
     title,
+
+    section: item.dataset.checklistSection || "category",
 
     status,
 

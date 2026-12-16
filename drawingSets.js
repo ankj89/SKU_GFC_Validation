@@ -77,6 +77,38 @@
     drawingDocs.push(doc);
     return doc;
   }
+  async function rebuildMergedDocket(type) {
+    if(!window.PDFLib) throw new Error("PDF merge library unavailable");
+    const all=await getAllRecords("documents");
+    const sources=all.filter(d=>d.projectId===projectKey() && d.type===`${type}_SOURCE`)
+      .sort((a,b)=>new Date(a.addedAt)-new Date(b.addedAt));
+    if(!sources.length) {
+      drawingDocs=drawingDocs.filter(d=>d.type!==type);
+      return null;
+    }
+    const {PDFDocument}=PDFLib;
+    const merged=await PDFDocument.create();
+    const pageIndex=[];
+    for(const source of sources) {
+      const src=await PDFDocument.load(source.bytes);
+      const copied=await merged.copyPages(src,src.getPageIndices());
+      copied.forEach(page=>merged.addPage(page));
+      const pdf=await pdfjsLib.getDocument({data:new Uint8Array(source.bytes.slice(0))}).promise;
+      for(let n=1;n<=pdf.numPages;n++) {
+        const pg=await pdf.getPage(n),tc=await pg.getTextContent();
+        pageIndex.push({page:pageIndex.length+1,text:(tc.items||[]).map(x=>x.str||"").join(" "),sourceFileName:source.name,sourcePage:n});
+      }
+    }
+    const bytes=await merged.save();
+    const master={id:`${type}_MASTER_${projectKey()}`,projectId:projectKey(),type,isMergedDocket:true,
+      name:`${type==="GFC"?"GFC":"Modular"} Docket (${sources.length} PDF${sources.length===1?"":"s"})`,
+      sourceFiles:sources.map(x=>x.name),pageCount:pageIndex.length,
+      bytes:bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),pageIndex,addedAt:sources[0].addedAt};
+    await storeRecord("documents",master);
+    drawingDocs=drawingDocs.filter(d=>d.type!==type);
+    drawingDocs.push(master);
+    return master;
+  }
   async function loadStoredState() {
     const all = await getAllRecords("documents");
     const current = all.filter(d => d.projectId === projectKey());
@@ -103,7 +135,7 @@
     return [...new Set([...(direct[docId] || []), ...(full[docId] || [])].map(Number))].sort((a,b)=>a-b);
   }
   const normalize = value => String(value || "").trim().toLowerCase().replace(/[_-]+/g," ").replace(/\s+/g," ");
-  function docsForType(type) { return drawingDocs.filter(d => d.type === type); }
+  function docsForType(type) { return drawingDocs.filter(d => d.type === type && d.isMergedDocket); }
   function selectedDoc() { return drawingDocs.find(d => d.id === activeMappingDocId); }
   function renderDocSelectors() {
     const type = $("drawingSetTypeSelect")?.value || "GFC";
@@ -276,7 +308,7 @@
     if(modPick) {
       const pages=modPick.pages; if(!pages.includes(activeModularPage)) activeModularPage=pages[0];
       await renderDocPage(modPick.doc,activeModularPage,$("modularValidationCanvas"),1.8);
-      $("modularValidationPageLabel").textContent=`${modPick.doc.name} · ${activeModularPage} / ${modPick.doc.pageCount}`;
+      $("modularValidationPageLabel").textContent=`${inferRoomName(pageText(modPick.doc,activeModularPage),currentSKU.room)} · Page ${activeModularPage} / ${modPick.doc.pageCount}`;
       setupAnnotationCanvas($("modularAnnotationCanvas"),modPick.doc.id,activeModularPage);
     } else {
       $("modularValidationPageLabel").textContent="No Modular pages mapped to this room";
@@ -399,11 +431,17 @@
   async function uploadFiles(files,type) {
     for(const file of files) {
       if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf"))continue;
-      const doc=await persistDocument(file,type);doc.projectId=projectKey();await storeRecord("documents",doc);
+      const bytes=await file.arrayBuffer();
+      const pdf=await pdfjsLib.getDocument({data:new Uint8Array(bytes.slice(0))}).promise;
+      const source={id:uid(),projectId:projectKey(),type:`${type}_SOURCE`,name:file.name,size:file.size,
+        pageCount:pdf.numPages,bytes,addedAt:new Date().toISOString()};
+      await storeRecord("documents",source);
     }
-    renderDocSelectors();
+    await rebuildMergedDocket(type);
+    await renderBothDockets();
     const status=type==="GFC"?$("gfcUploadStatus"):$("modularUploadStatus");
-    if(status)status.textContent=`${docsForType(type).length} ${type==="GFC"?"GFC":"Modular"} PDF docket(s) stored for this project.`;
+    const doc=docsForType(type)[0];
+    if(status)status.textContent=doc?`${doc.sourceFiles.length} PDF(s) merged into one ${type==="GFC"?"GFC":"Modular"} docket · ${doc.pageCount} total pages.`:"No docket uploaded.";
   }
   function renderDocPrevNext() {
     $("modularPrevPageBtn")?.addEventListener("click",()=>stepModular(-1));
@@ -428,52 +466,35 @@
   document.addEventListener("DOMContentLoaded",async()=>{
     try {
       await loadStoredState();
-      $("gfcPdfInput")?.addEventListener("change",e=>uploadFiles([...e.target.files],"GFC").catch(err=>{console.error(err);alert("Could not store GFC PDFs. Check browser storage space.");}));
-      $("modularPdfInput")?.addEventListener("change",e=>uploadFiles([...e.target.files],"MODULAR").catch(err=>{console.error(err);alert("Could not store Modular PDFs. Check browser storage space.");}));
-      $("drawingSetTypeSelect")?.addEventListener("change",renderDocSelectors);
-      $("drawingDocumentSelect")?.addEventListener("change",e=>{activeMappingDocId=e.target.value;renderDrawingSetRoomCards();});
-      $("roomMappingSelect")?.addEventListener("change",()=>{renderDrawingSetRoomCards();renderDrawingMappingSummary();});
-      $("roomPageSearch")?.addEventListener("input",renderDrawingSetRoomCards);
+      $("gfcPdfInput")?.addEventListener("change",e=>uploadFiles([...e.target.files],"GFC").catch(err=>{console.error(err);alert("Could not merge/store GFC PDFs: "+err.message);}));
+      $("modularPdfInput")?.addEventListener("change",e=>uploadFiles([...e.target.files],"MODULAR").catch(err=>{console.error(err);alert("Could not merge/store Modular PDFs: "+err.message);}));
+      $("roomMappingSelect")?.addEventListener("change",renderBothDockets);
+      $("roomPageSearch")?.addEventListener("input",renderBothDockets);
       $("annotationTargetSelect")?.addEventListener("change",e=>{activeAnnotationTarget=e.target.value;renderValidationDrawings();});
       $("undoAnnotationBtn")?.addEventListener("click",undoAnnotation);
       $("clearAnnotationBtn")?.addEventListener("click",clearAnnotation);
       $("exportAnnotatedPdfsBtn")?.addEventListener("click",exportAnnotatedPDFs);
-      renderDocSelectors();renderDocPrevNext();
+      renderBothDockets();renderDocPrevNext();
+      const gfcMaster=docsForType("GFC")[0],modMaster=docsForType("MODULAR")[0];
+      if($("gfcUploadStatus"))$("gfcUploadStatus").textContent=gfcMaster?`${gfcMaster.sourceFiles.length} PDF(s) merged into one GFC docket · ${gfcMaster.pageCount} total pages.`:"No GFC docket uploaded.";
+      if($("modularUploadStatus"))$("modularUploadStatus").textContent=modMaster?`${modMaster.sourceFiles.length} PDF(s) merged into one Modular docket · ${modMaster.pageCount} total pages.`:"No Modular docket uploaded.";
       const oldLoad=window.loadQueueItem;
-      if(typeof oldLoad==="function") {
-        window.loadQueueItem=async function(index){const result=await oldLoad(index);await renderValidationDrawings();return result;};
-      }
+      if(typeof oldLoad==="function")window.loadQueueItem=async function(index){const result=await oldLoad(index);await renderValidationDrawings();return result;};
       const oldNavigate=window.navigateWithinActiveRoom;
-      if(typeof oldNavigate==="function") {
-        window.navigateWithinActiveRoom=async function(direction) {
-          if(direction>0 && currentSKU) {
-            const room=currentSKU.room;
-            const indexes=getActiveRoomQueueIndexes(room);
-            if(indexes.length && indexes.every(i=>validationQueue[i].status==="Completed")) {
-              renderRoomCompletionSummary(room);
-              return;
-            }
-          }
-          hideRoomCompletionSummary();
-          return oldNavigate(direction);
-        };
-      }
+      if(typeof oldNavigate==="function")window.navigateWithinActiveRoom=async function(direction){
+        if(direction>0&&currentSKU){const room=currentSKU.room,indexes=getActiveRoomQueueIndexes(room);
+          if(indexes.length&&indexes.every(i=>validationQueue[i].status==="Completed")){renderRoomCompletionSummary(room);return;}}
+        hideRoomCompletionSummary();return oldNavigate(direction);
+      };
       const oldSwitch=window.switchValidationRoom;
-      if(typeof oldSwitch==="function") {
-        window.switchValidationRoom=async function(room) {
-          if(roomIsQueueComplete(room)) { hideRoomCompletionSummary(); await oldSwitch(room); renderRoomCompletionSummary(room); return; }
-          hideRoomCompletionSummary();
-          return oldSwitch(room);
-        };
-      }
+      if(typeof oldSwitch==="function")window.switchValidationRoom=async function(room){
+        hideRoomCompletionSummary();const result=await oldSwitch(room);
+        if(roomIsQueueComplete(room))renderRoomCompletionSummary(room);return result;
+      };
       const oldRoomInit=window.initializeRoomConfiguration;
-      if(typeof oldRoomInit==="function") {
-        window.initializeRoomConfiguration=function(){oldRoomInit();renderDocSelectors();renderDrawingSetRoomCards();};
-      }
-      // Replace the old single-PDF page-card renderer without changing its legacy mapping store.
-      if(typeof window.renderRoomPageCards==="function") window.renderRoomPageCards=renderDrawingSetRoomCards;
-      document.addEventListener("gfc-pdf-index-ready",()=>{if(!drawingDocs.some(d=>d.type==="GFC"))renderDocSelectors();});
-    } catch(error) { console.error("Drawing set initialization failed",error); }
+      if(typeof oldRoomInit==="function")window.initializeRoomConfiguration=function(){oldRoomInit();renderBothDockets();};
+      if(typeof window.renderRoomPageCards==="function")window.renderRoomPageCards=renderBothDockets;
+    } catch(error){console.error("Drawing set initialization failed",error);}
   });
 
   window.renderDrawingSetRoomCards=renderDrawingSetRoomCards;

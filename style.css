@@ -2100,3 +2100,141 @@ header h1{
 @media(max-width:700px) {
   .room-summary-table { display:block; overflow-x:auto; }
 }
+
+
+/* Revision: consolidated GFC and Modular dockets shown simultaneously */
+.room-config-grid { grid-template-columns: minmax(0, 1fr); }
+.room-config-main { min-width: 0; width: 100%; }
+.room-docket-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  width: 100%;
+  align-items: start;
+  margin-top: 14px;
+}
+.room-docket-column {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #d8e1ed;
+  border-radius: 12px;
+  padding: 12px;
+  background: #fff;
+}
+.room-docket-column > h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.room-docket-preview {
+  width: 100%;
+  height: 260px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  border: 1px solid #dce3ed;
+  border-radius: 8px;
+  background: #f7f9fc;
+  margin-bottom: 12px;
+}
+.room-docket-preview h4 {
+  margin: 0;
+  padding: 7px 10px;
+  font-size: 12px;
+  color: #334155;
+  background: #eef2f7;
+}
+.room-docket-preview canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 220px;
+  object-fit: contain;
+}
+.docket-page-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 8px;
+  max-height: 520px;
+  overflow: auto;
+}
+.docket-page-grid .room-page-card-wrap { min-width: 0; }
+.docket-page-grid .room-page-card {
+  width: 100%;
+  min-height: 112px;
+  padding: 8px;
+}
+.room-page-room-label {
+  display: block;
+  margin: 5px 0 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #155e75;
+}
+.docket-page-grid .room-page-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.room-config-side {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+}
+.room-site-photos-card { width: 100%; }
+.room-page-preview-panel,
+#roomPagePreviewEmpty,
+#roomPagePreviewCanvas,
+#roomPageCards,
+#drawingSetTypeSelect,
+#drawingDocumentSelect,
+#roomPageMappingTitle,
+#roomPageFilterCount,
+#roomMappedTags { display: none !important; }
+
+.validation-drawings-split {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  gap: 12px;
+  width: 100%;
+  align-items: start;
+}
+.validation-drawing-column {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #d9e1ec;
+  border-radius: 10px;
+  padding: 8px;
+  background: #fff;
+}
+.validation-drawing-column > h3 {
+  margin: 2px 0 8px;
+  font-size: 14px;
+}
+.validation-drawing-column .pdf-body,
+.validation-drawing-column .pdf-scroll-container,
+.validation-drawing-column .modular-validation-canvas-wrap {
+  width: 100%;
+  max-height: 70vh;
+  min-height: 280px;
+  overflow: auto;
+}
+.validation-drawing-column canvas:not(.drawing-annotation-layer) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.validation-drawing-column .drawing-viewer-heading { display: block; }
+.validation-drawing-column .drawing-viewer-heading h3 { margin-bottom: 6px; }
+.validation-drawing-column .drawing-viewer-controls { display: flex; gap: 5px; }
+.validation-drawing-column .drawing-annotation-layer { position: absolute; }
+.pdf-panel { min-width: 0; }
+@media (max-width: 900px) {
+  .room-docket-split,
+  .validation-drawings-split { grid-template-columns: minmax(0,1fr); }
+  .docket-page-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

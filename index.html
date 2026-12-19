@@ -301,7 +301,16 @@
     </button>
 
 </div>
-      <div class="drawing-viewers-row">
+      <div class="drawing-workspace-row">
+        <aside class="site-reference-rail" aria-label="Site references">
+          <div class="site-rail-heading">SITE</div>
+          <section class="validation-site-reference">
+            <h3>Site reference – <span id="siteReferenceRoomName">—</span></h3>
+            <div class="site-reference-block"><h4>Site report insights</h4><div id="validationSiteReportInsights"><span class="muted-note">No site report uploaded.</span></div></div>
+            <div class="site-reference-block"><h4>Site photographs</h4><div id="validationSitePhotos" class="site-photo-grid"></div></div>
+          </section>
+        </aside>
+        <div class="drawing-viewers-row">
         <section class="gfc-drawing-section">
                   <div class="viewer-toolbar">
 
@@ -363,7 +372,8 @@
             </div>
           </div>
         </section>
-      </div>
+        </div>
+        <aside class="annotation-rail">
               <section class="drawing-annotation-toolbar" aria-label="Drawing annotation tools">
           <b>Drawing annotations</b>
           <select id="annotationTargetSelect" aria-label="Annotation drawing">
@@ -382,11 +392,8 @@
           <button type="button" id="exportAnnotatedPdfsBtn" class="primary-btn">Export annotated drawing PDFs</button>
           <span id="annotationStatus" class="muted-note">Markups are saved automatically with this project.</span>
         </section>
-              <section class="validation-site-reference">
-          <h3>Site reference – <span id="siteReferenceRoomName">—</span></h3>
-          <div class="site-reference-block"><h4>Site report insights</h4><div id="validationSiteReportInsights"><span class="muted-note">No site report uploaded.</span></div></div>
-          <div class="site-reference-block"><h4>Site photographs</h4><div id="validationSitePhotos" class="site-photo-grid"></div></div>
-        </section>
+        </aside>
+      </div>
       <div class="validation-panels-row">
                 <div class="validation-details-row">
 <section class="sku-validation-card" id="skuValidationPanel">

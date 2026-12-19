@@ -106,12 +106,6 @@
       <p class="muted-note">Upload the complete GFC drawing set. The same PDF will be used for room-wise page mapping and GFC validation.</p>
     </div>
     <div class="upload-card">
-      <h3>Modular Docket PDFs</h3>
-      <input type="file" id="modularPdfInput" accept=".pdf,application/pdf" multiple>
-      <p class="muted-note">Upload one or more modular/woodwork docket PDFs. Pages can be mapped independently for each room.</p>
-      <div id="modularUploadStatus" class="file-status">No modular docket uploaded.</div>
-    </div>
-    <div class="upload-card">
       <h3>Site Validation Report PDF</h3>
       <input type="file" id="siteReportInput" accept=".pdf,application/pdf">
       <p class="muted-note">Selectable PDF text is extracted page-wise and displayed against matching room names.</p>
@@ -227,26 +221,36 @@
          <button type="button" id="oneRoomMode" class="secondary-btn">One room at a time</button>
          <button type="button" id="nextMappingRoomBtn" class="primary-btn">Next room →</button>
        </div>
-       <div class="room-docket-split">
-        <section class="room-docket-column">
-          <h3>GFC Docket <span id="gfcDocketPageCount" class="muted-note"></span></h3>
-          <div class="room-docket-preview">
-            <h4 id="gfcRoomPreviewTitle">Hover over a GFC page</h4>
-            <canvas id="gfcRoomPreviewCanvas"></canvas>
-          </div>
-          <div id="gfcRoomPageCards" class="room-page-grid docket-page-grid"></div>
-          <div class="mapped-page-summary"><b>Mapped GFC pages</b><div id="gfcRoomMappedTags" class="mapping-tags"></div></div>
-        </section>
-        <section class="room-docket-column">
-          <h3>Modular Docket <span id="modularDocketPageCount" class="muted-note"></span></h3>
-          <div class="room-docket-preview">
-            <h4 id="modularRoomPreviewTitle">Hover over a Modular page</h4>
-            <canvas id="modularRoomPreviewCanvas"></canvas>
-          </div>
-          <div id="modularRoomPageCards" class="room-page-grid docket-page-grid"></div>
-          <div class="mapped-page-summary"><b>Mapped Modular pages</b><div id="modularRoomMappedTags" class="mapping-tags"></div></div>
-        </section>
+       <div class="drawing-set-filter">
+        <label for="drawingSetTypeSelect">Drawing set</label>
+        <select id="drawingSetTypeSelect" class="room-select">
+          <option value="GFC">GFC Dockets</option>
+        </select>
+        <label for="drawingDocumentSelect">PDF docket</label>
+        <select id="drawingDocumentSelect" class="room-select"></select>
       </div>
+      <h3 id="roomPageMappingTitle">Upload drawing PDFs to start mapping</h3>
+        <div class="room-page-tools">
+          <input type="search" id="roomPageSearch" placeholder="Search by page number, room, category or SKU">
+          <span id="roomPageFilterCount" class="muted-note"></span>
+        </div>
+      <div id="roomPageCards" class="room-page-grid"><div class="empty-state">Upload the GFC PDF below. Page numbers and extracted text will appear here for room-wise mapping.</div></div>
+      <div class="mapped-page-summary"><b>Mapped pages for selected room</b><div id="roomMappedTags" class="mapping-tags"><span class="muted-note">No pages mapped yet.</span></div></div>
+    </div>
+    <aside class="room-config-side">
+      <section class="room-page-preview-panel">
+        <h3 id="roomPagePreviewTitle">GFC page preview</h3>
+        <div class="room-page-preview-canvas-wrap"><canvas id="roomPagePreviewCanvas"></canvas><p id="roomPagePreviewEmpty" class="muted-note">Hover over a GFC page card to preview it here.</p></div>
+      </section>
+      <div class="upload-card room-modular-upload-card">
+        <h3>Modular Docket – Selected Room</h3>
+        <label for="modularPdfInput" class="upload-button">＋ Upload Modular Docket PDF(s)</label>
+        <input type="file" id="modularPdfInput" accept=".pdf,application/pdf" multiple>
+        <p class="muted-note">Upload the modular/woodwork drawings for the selected room. Multiple PDFs are supported.</p>
+        <div id="modularUploadStatus" class="file-status">No Modular docket uploaded for this room.</div>
+        <div id="roomModularUploadList" class="room-modular-upload-list"></div>
+      </div>
+      <div class="upload-card room-site-photos-card"><h3>Site Photographs &amp; 3Ds</h3><label for="sitePhotosInput" class="upload-button">＋ Upload selected-room photographs &amp; 3Ds</label><input type="file" id="sitePhotosInput" accept="image/*" multiple><p class="muted-note">Photographs are attached to the currently selected room.</p><div id="sitePhotosGallery" class="site-photo-grid"></div></div>
       <div id="roomMappingSaveMsg" class="file-status"></div>
     </aside>
   </div>
@@ -303,31 +307,31 @@
 
         </div>
 
-        <div class="validation-drawings-split">
-          <section class="validation-drawing-column">
-            <h3>GFC Docket</h3>
-            <div class="pdf-body">
-              <div id="thumbnailPanel" class="thumbnail-panel thumbnail-source-only" aria-hidden="true"></div>
-              <div class="pdf-scroll-container drawing-canvas-wrap" id="gfcDrawingCanvasWrap">
-                <canvas id="pdfCanvas"></canvas>
-                <canvas id="gfcAnnotationCanvas" class="drawing-annotation-layer"></canvas>
+        <div class="pdf-body">
+
+    <div id="thumbnailPanel" class="thumbnail-panel thumbnail-source-only" aria-hidden="true"></div>
+
+    <div class="pdf-scroll-container drawing-canvas-wrap" id="gfcDrawingCanvasWrap">
+        <canvas id="pdfCanvas"></canvas>
+        <canvas id="gfcAnnotationCanvas" class="drawing-annotation-layer"></canvas>
+    </div>
+
+</div>
+
+        <section class="modular-validation-viewer">
+          <div class="drawing-viewer-heading">
+            <h3>Modular Docket – <span id="modularValidationPageLabel">No pages uploaded for this room</span></h3>
+          </div>
+          <div class="modular-validation-layout">
+            <div id="modularValidationThumbnails" class="modular-validation-thumbnails"></div>
+            <div class="modular-validation-expanded">
+              <div class="modular-validation-canvas-wrap">
+                <canvas id="modularValidationCanvas"></canvas>
+                <canvas id="modularAnnotationCanvas" class="drawing-annotation-layer"></canvas>
               </div>
             </div>
-          </section>
-          <section class="validation-drawing-column modular-validation-viewer">
-          <div class="drawing-viewer-heading">
-            <h3>Modular Docket – <span id="modularValidationPageLabel">Not selected</span></h3>
-            <div class="drawing-viewer-controls">
-              <button type="button" id="modularPrevPageBtn" class="secondary-btn">Previous</button>
-              <button type="button" id="modularNextPageBtn" class="secondary-btn">Next</button>
-            </div>
           </div>
-          <div class="modular-validation-canvas-wrap">
-            <canvas id="modularValidationCanvas"></canvas>
-            <canvas id="modularAnnotationCanvas" class="drawing-annotation-layer"></canvas>
-          </div>
-          </section>
-        </div>
+        </section>
         <section class="drawing-annotation-toolbar" aria-label="Drawing annotation tools">
           <b>Drawing annotations</b>
           <select id="annotationTargetSelect" aria-label="Annotation drawing">

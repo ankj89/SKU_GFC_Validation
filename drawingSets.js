@@ -77,38 +77,6 @@
     drawingDocs.push(doc);
     return doc;
   }
-  async function rebuildMergedDocket(type) {
-    if(!window.PDFLib) throw new Error("PDF merge library unavailable");
-    const all=await getAllRecords("documents");
-    const sources=all.filter(d=>d.projectId===projectKey() && d.type===`${type}_SOURCE`)
-      .sort((a,b)=>new Date(a.addedAt)-new Date(b.addedAt));
-    if(!sources.length) {
-      drawingDocs=drawingDocs.filter(d=>d.type!==type);
-      return null;
-    }
-    const {PDFDocument}=PDFLib;
-    const merged=await PDFDocument.create();
-    const pageIndex=[];
-    for(const source of sources) {
-      const src=await PDFDocument.load(source.bytes);
-      const copied=await merged.copyPages(src,src.getPageIndices());
-      copied.forEach(page=>merged.addPage(page));
-      const pdf=await pdfjsLib.getDocument({data:new Uint8Array(source.bytes.slice(0))}).promise;
-      for(let n=1;n<=pdf.numPages;n++) {
-        const pg=await pdf.getPage(n),tc=await pg.getTextContent();
-        pageIndex.push({page:pageIndex.length+1,text:(tc.items||[]).map(x=>x.str||"").join(" "),sourceFileName:source.name,sourcePage:n});
-      }
-    }
-    const bytes=await merged.save();
-    const master={id:`${type}_MASTER_${projectKey()}`,projectId:projectKey(),type,isMergedDocket:true,
-      name:`${type==="GFC"?"GFC":"Modular"} Docket (${sources.length} PDF${sources.length===1?"":"s"})`,
-      sourceFiles:sources.map(x=>x.name),pageCount:pageIndex.length,
-      bytes:bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),pageIndex,addedAt:sources[0].addedAt};
-    await storeRecord("documents",master);
-    drawingDocs=drawingDocs.filter(d=>d.type!==type);
-    drawingDocs.push(master);
-    return master;
-  }
   async function loadStoredState() {
     const all = await getAllRecords("documents");
     const current = all.filter(d => d.projectId === projectKey());
@@ -135,9 +103,24 @@
     return [...new Set([...(direct[docId] || []), ...(full[docId] || [])].map(Number))].sort((a,b)=>a-b);
   }
   const normalize = value => String(value || "").trim().toLowerCase().replace(/[_-]+/g," ").replace(/\s+/g," ");
-  function docsForType(type) { return drawingDocs.filter(d => d.type === type && d.isMergedDocket); }
+  function docsForType(type) { return drawingDocs.filter(d => d.type === type); }
   function selectedDoc() { return drawingDocs.find(d => d.id === activeMappingDocId); }
-  function renderDocSelectors() { return renderBothDockets(); }
+  function renderDocSelectors() {
+    const type = "GFC";
+    const select = $("drawingDocumentSelect");
+    if (!select) return;
+    const docs = docsForType(type);
+    select.innerHTML = "";
+    docs.forEach(d => {
+      const opt = document.createElement("option");
+      opt.value = d.id;
+      opt.textContent = `${d.name} (${d.pageCount} pages)`;
+      select.appendChild(opt);
+    });
+    if (!docs.some(d=>d.id===activeMappingDocId)) activeMappingDocId = docs[0]?.id || "";
+    select.value = activeMappingDocId;
+    renderDrawingSetRoomCards();
+  }
   async function renderDocPage(doc, pageNo, canvas, scale = 1.8) {
     if (!doc || !canvas) return;
     const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(doc.bytes.slice(0)) }).promise;
@@ -145,105 +128,90 @@
     const viewport = page.getViewport({ scale });
     const ctx = canvas.getContext("2d", { alpha: false });
     canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvasContext: ctx, viewport }).promise;
   }
   function pageText(doc, n) { return doc?.pageIndex?.find(p=>p.page===n)?.text || ""; }
-  function inferRoomName(text, fallback) {
-    const t=String(text||"");
-    const patterns=[
-      /\bMASTER\s*BEDROOM\s*[-:]?\s*\d*\b/i, /\bGUEST\s*BEDROOM\s*[-:]?\s*\d*\b/i,
-      /\bBEDROOM\s*[-:]?\s*\d+\b/i, /\bLIVING(?:\s*ROOM)?\b/i,
-      /\bDINING(?:\s*ROOM)?\b/i, /\bKITCHEN\b/i, /\bFOYER\b/i,
-      /\bTOILET\s*[-:]?\s*\d*\b/i, /\bBATHROOM\s*[-:]?\s*\d*\b/i,
-      /\bBALCONY\b/i, /\bUTILITY\b/i
-    ];
-    for(const re of patterns){const m=t.match(re);if(m)return m[0].replace(/\s+/g," ").trim();}
-    return fallback || "Room not identified";
-  }
-  async function renderOneDocket(type) {
-    const doc=docsForType(type)[0];
-    const room=$("roomMappingSelect")?.value||"";
-    const isGfc=type==="GFC";
-    const container=$(isGfc?"gfcRoomPageCards":"modularRoomPageCards");
-    const canvas=$(isGfc?"gfcRoomPreviewCanvas":"modularRoomPreviewCanvas");
-    const title=$(isGfc?"gfcRoomPreviewTitle":"modularRoomPreviewTitle");
-    const count=$(isGfc?"gfcDocketPageCount":"modularDocketPageCount");
-    const tags=$(isGfc?"gfcRoomMappedTags":"modularRoomMappedTags");
-    if(!container)return;
-    if(!doc){
-      container.innerHTML='<div class="empty-state">No docket uploaded.</div>';
-      if(count)count.textContent="(0 pages)";
-      if(title)title.textContent="No docket uploaded";
-      if(canvas){canvas.width=1;canvas.height=1;}
-      if(tags)tags.innerHTML='<span class="muted-note">No pages mapped.</span>';
+  async function renderDrawingSetRoomCards() {
+    const container = $("roomPageCards");
+    const room = $("roomMappingSelect")?.value || "";
+    const doc = selectedDoc();
+    const type = $("drawingSetTypeSelect")?.value || "GFC";
+    if (!container) return;
+    const title = $("roomPageMappingTitle");
+    if (title) title.textContent = `${type === "GFC" ? "GFC" : "Modular"} pages for ${room || "selected room"}`;
+    if (!doc) {
+      container.innerHTML = `<div class="empty-state">Upload GFC drawing PDFs in Project Setup.</div>`;
+      $("roomPageFilterCount") && ($("roomPageFilterCount").textContent = "0 pages");
       return;
     }
-    if(count)count.textContent=`(${doc.pageCount} pages)`;
-    const mapped=new Set(mappedPages(room,doc.id));
-    const full=new Set((drawingMappings["full home"]?.[doc.id]||[]).map(Number));
-    const search=($("roomPageSearch")?.value||"").toLowerCase().trim();
-    const pageNumbers=Array.from({length:doc.pageCount},(_,i)=>i+1).filter(n=>{
-      const text=pageText(doc,n), detected=inferRoomName(text,mapped.has(n)?room:"Room not identified");
-      return !search||(`${n} ${doc.name} ${text} ${detected}`).toLowerCase().includes(search);
+    const search = ($("roomPageSearch")?.value || "").toLowerCase().trim();
+    const mapped = new Set(mappedPages(room, doc.id));
+    const fullHomePages = new Set((drawingMappings["full home"]?.[doc.id] || []).map(Number));
+    const filtered = Array.from({length:doc.pageCount},(_,i)=>i+1).filter(n => {
+      const text = pageText(doc,n).toLowerCase();
+      return !search || `page ${n} ${doc.name} ${text}`.includes(search);
     });
-    container.innerHTML=pageNumbers.map(n=>{
-      const text=pageText(doc,n);
-      const detected=inferRoomName(text,mapped.has(n)?room:"Room not identified");
-      return `<article class="room-page-card-wrap">
-        <button type="button" class="room-page-card ${mapped.has(n)?"selected":""}" data-page="${n}">
+    $("roomPageFilterCount") && ($("roomPageFilterCount").textContent = `${filtered.length} of ${doc.pageCount} pages`);
+    container.innerHTML = filtered.map(n=>`
+      <article class="room-page-card-wrap">
+        <button type="button" class="room-page-card ${mapped.has(n)?"selected":""}" data-drawing-page="${n}">
           <span class="room-page-top"><b>${escapeHtml(doc.name)} · Page ${n}</b><span>${mapped.has(n)?"Mapped":"＋ Map page"}</span></span>
-          <span class="room-page-room-label">Room: ${escapeHtml(detected)}</span>
-          <span class="room-page-text">${escapeHtml(text.slice(0,180)||"No extractable text")}</span>
+          <span class="room-page-text">${escapeHtml(pageText(doc,n).slice(0,240) || "No extractable text; inspect the page preview.")}</span>
         </button>
-        <button type="button" class="full-home-toggle ${full.has(n)?"active":""}" data-fullhome="${n}">${full.has(n)?"✓ Full-home":"＋ Mark as full-home drawing"}</button>
-      </article>`;
-    }).join("")||'<div class="empty-state">No pages match this search.</div>';
-    const showPreview=async n=>{
-      if(title)title.textContent=`${type==="GFC"?"GFC":"Modular"} Docket · Page ${n}${type==="MODULAR"?" · "+inferRoomName(pageText(doc,n),mapped.has(n)?room:"Room not identified"):""}`;
-      await renderDocPage(doc,n,canvas,2.2);
-    };
-    if(pageNumbers.length) await showPreview(pageNumbers[0]);
-    container.querySelectorAll("[data-page]").forEach(btn=>{
-      btn.addEventListener("click",()=>{
-        const n=Number(btn.dataset.page),roomKey=normalize(room);
-        if(!drawingMappings[roomKey])drawingMappings[roomKey]={};
-        const pages=new Set(drawingMappings[roomKey][doc.id]||[]);
-        pages.has(n)?pages.delete(n):pages.add(n);
-        drawingMappings[roomKey][doc.id]=[...pages].sort((a,b)=>a-b);
-        saveMappings();renderBothDockets();
-      });
-      btn.addEventListener("mouseenter",()=>showPreview(Number(btn.dataset.page)));
-    });
-    container.querySelectorAll("[data-fullhome]").forEach(btn=>btn.addEventListener("click",()=>{
-      const n=Number(btn.dataset.fullhome);
+        <button type="button" class="full-home-toggle ${fullHomePages.has(n)?"active":""}" data-drawing-fullhome="${n}">
+          ${fullHomePages.has(n)?"✓ Full-home · mapped to all rooms":"＋ Mark as full-home drawing"}
+        </button>
+      </article>`).join("") || '<div class="empty-state">No pages match this search.</div>';
+    container.querySelectorAll("[data-drawing-page]").forEach(btn => btn.addEventListener("click",()=>{
+      const n=Number(btn.dataset.drawingPage);
+      const key=normalize(room);
+      if(!drawingMappings[key]) drawingMappings[key]={};
+      const pages=new Set(drawingMappings[key][doc.id]||[]);
+      pages.has(n)?pages.delete(n):pages.add(n);
+      drawingMappings[key][doc.id]=[...pages].sort((a,b)=>a-b);
+      saveMappings(); renderDrawingSetRoomCards(); renderDrawingMappingSummary();
+    }));
+    container.querySelectorAll("[data-drawing-fullhome]").forEach(btn=>btn.addEventListener("click",()=>{
+      const n=Number(btn.dataset.drawingFullhome);
       if(!drawingMappings["full home"])drawingMappings["full home"]={};
       const pages=new Set(drawingMappings["full home"][doc.id]||[]);
       pages.has(n)?pages.delete(n):pages.add(n);
       drawingMappings["full home"][doc.id]=[...pages].sort((a,b)=>a-b);
-      saveMappings();renderBothDockets();
+      saveMappings();renderDrawingSetRoomCards();renderDrawingMappingSummary();
     }));
-    if(tags)tags.innerHTML=mapped.size?[...mapped].sort((a,b)=>a-b).map(n=>`<span class="mapping-tag">Page ${n}</span>`).join(""):'<span class="muted-note">No pages mapped.</span>';
-  }
-  async function renderBothDockets() {
-    await Promise.all([renderOneDocket("GFC"),renderOneDocket("MODULAR")]);
+    const previewN = filtered[0] || 1;
+    const previewCanvas = $("roomPagePreviewCanvas");
+    const previewTitle = $("roomPagePreviewTitle");
+    if (previewTitle) previewTitle.textContent = `${type === "GFC" ? "GFC" : "Modular"} · ${doc.name} · Page ${previewN}`;
+    try { await renderDocPage(doc, previewN, previewCanvas, 2.4); } catch(e) { console.warn("Room preview render failed",e); }
+    container.querySelectorAll("[data-drawing-page]").forEach(btn=>btn.addEventListener("mouseenter",async()=>{
+      const n=Number(btn.dataset.drawingPage);
+      if(previewTitle) previewTitle.textContent=`${type==="GFC"?"GFC":"Modular"} · ${doc.name} · Page ${n}`;
+      await renderDocPage(doc,n,previewCanvas,2.4);
+    }));
     renderDrawingMappingSummary();
   }
-  function renderDrawingSetRoomCards(){ return renderBothDockets(); }
   function renderDrawingMappingSummary() {
-    const rooms=typeof getProjectRoomNames==="function"?getProjectRoomNames():[];
-    const docs=drawingDocs.filter(d=>d.isMergedDocket);
-    const mappedRooms=rooms.filter(r=>docs.some(d=>mappedPages(r,d.id).length));
-    const room=$("roomMappingSelect")?.value||"";
-    const pageCount=docs.reduce((sum,d)=>sum+mappedPages(room,d.id).length,0);
+    const rooms = typeof getProjectRoomNames==="function" ? getProjectRoomNames() : [];
+    const docs = drawingDocs;
+    const mappedRoomCount = rooms.filter(r=>docs.some(d=>mappedPages(r,d.id).length)).length;
+    const pageCount = docs.reduce((sum,d)=>sum+mappedPages($("roomMappingSelect")?.value,d.id).length,0);
     const el=$("roomMappingSummary");
-    if(el)el.textContent=`${mappedRooms.length} of ${rooms.length} rooms mapped · ${pageCount} mapped page(s) for selected room`;
-    const legacy=$("roomMappedTags");if(legacy)legacy.innerHTML="";
+    if(el) el.textContent=`${mappedRoomCount} of ${rooms.length} rooms mapped · ${pageCount} page(s) for selected room`;
+    const tags=$("roomMappedTags");
+    if(tags) tags.innerHTML=docs.map(d=>mappedPages($("roomMappingSelect")?.value,d.id).map(n=>`<span class="mapping-tag">${d.type} · ${escapeHtml(d.name)} · p.${n}</span>`).join("")).join("") || '<span class="muted-note">No pages mapped yet.</span>';
   }
   function escapeHtml(s) { return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
   function roomDocs(type, room=currentSKU?.room) {
     const docs = docsForType(type);
-    return docs.map(d=>({doc:d,pages:mappedPages(room,d.id)})).filter(x=>x.pages.length);
+    return docs.map(d=>{
+      if(type==="MODULAR" && d.roomName && normalize(d.roomName)===normalize(room))
+        return {doc:d,pages:Array.from({length:d.pageCount},(_,i)=>i+1)};
+      return {doc:d,pages:mappedPages(room,d.id)};
+    }).filter(x=>x.pages.length);
   }
 
   function roomIsQueueComplete(room) {
@@ -311,17 +279,50 @@
     } else {
       const c=$("pdfCanvas"); if(c){const ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);}
     }
-    if(modPick) {
-      const pages=modPick.pages; if(!pages.includes(activeModularPage)) activeModularPage=pages[0];
-      await renderDocPage(modPick.doc,activeModularPage,$("modularValidationCanvas"),1.8);
-      $("modularValidationPageLabel").textContent=`${inferRoomName(pageText(modPick.doc,activeModularPage),currentSKU.room)} · Page ${activeModularPage} / ${modPick.doc.pageCount}`;
-      setupAnnotationCanvas($("modularAnnotationCanvas"),modPick.doc.id,activeModularPage);
-    } else {
-      $("modularValidationPageLabel").textContent="No Modular pages mapped to this room";
-      const c=$("modularValidationCanvas"); if(c)c.getContext("2d").clearRect(0,0,c.width,c.height);
-    }
+    renderModularValidationTiles(mod);
     renderDocSelectForValidation("GFC",gfc);
-    renderDocSelectForValidation("MODULAR",mod);
+
+  }
+  async function renderModularValidationTiles(modDocs) {
+    const host=$("modularValidationThumbnails");
+    const canvas=$("modularValidationCanvas");
+    const label=$("modularValidationPageLabel");
+    if(!host||!canvas)return;
+    const entries=[];
+    modDocs.forEach(({doc,pages})=>pages.forEach(page=>entries.push({doc,page})));
+    if(!entries.length) {
+      host.innerHTML='<div class="muted-note">No Modular pages uploaded for this room.</div>';
+      label.textContent="No pages uploaded for this room";
+      canvas.width=1;canvas.height=1;
+      $("modularAnnotationCanvas")?.getContext("2d")?.clearRect(0,0,1,1);
+      return;
+    }
+    if(!entries.some(x=>x.doc.id===activeModularDocId&&x.page===activeModularPage)) {
+      activeModularDocId=entries[0].doc.id;activeModularPage=entries[0].page;
+    }
+    host.innerHTML="";
+    for(const entry of entries) {
+      const tile=document.createElement("button");
+      tile.type="button";
+      tile.className="modular-page-tile"+(entry.doc.id===activeModularDocId&&entry.page===activeModularPage?" active":"");
+      tile.innerHTML=`<span>${escapeHtml(entry.doc.name)} · Page ${entry.page}</span><canvas></canvas>`;
+      host.appendChild(tile);
+      const thumb=tile.querySelector("canvas");
+      await renderDocPage(entry.doc,entry.page,thumb,0.38);
+      tile.addEventListener("click",async()=>{
+        activeModularDocId=entry.doc.id;activeModularPage=entry.page;
+        host.querySelectorAll(".modular-page-tile").forEach(el=>el.classList.remove("active"));
+        tile.classList.add("active");
+        label.textContent=`${entry.doc.name} · Page ${entry.page} / ${entry.doc.pageCount}`;
+        await renderDocPage(entry.doc,entry.page,canvas,1.65);
+        setupAnnotationCanvas($("modularAnnotationCanvas"),entry.doc.id,entry.page);
+      });
+    }
+    const active=entries.find(x=>x.doc.id===activeModularDocId&&x.page===activeModularPage)||entries[0];
+    label.textContent=`${active.doc.name} · Page ${active.page} / ${active.doc.pageCount}`;
+    await renderDocPage(active.doc,active.page,canvas,1.65);
+    setupAnnotationCanvas($("modularAnnotationCanvas"),active.doc.id,active.page);
+    host.querySelectorAll(".modular-page-tile").forEach((tile,i)=>tile.classList.toggle("active",entries[i].doc.id===active.doc.id&&entries[i].page===active.page));
   }
   function renderDocSelectForValidation(type, list) {
     const id=type==="GFC"?"gfcValidationDocSelect":"modularValidationDocSelect";
@@ -434,20 +435,28 @@
     const c=document.createElement("canvas");c.width=w;c.height=h;paintShapes(c,shapes);
     return new Promise(resolve=>c.toBlob(b=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.readAsArrayBuffer(b);},"image/png"));
   }
-  async function uploadFiles(files,type) {
+  async function uploadFiles(files,type,roomName="") {
     for(const file of files) {
       if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf"))continue;
-      const bytes=await file.arrayBuffer();
-      const pdf=await pdfjsLib.getDocument({data:new Uint8Array(bytes.slice(0))}).promise;
-      const source={id:uid(),projectId:projectKey(),type:`${type}_SOURCE`,name:file.name,size:file.size,
-        pageCount:pdf.numPages,bytes,addedAt:new Date().toISOString()};
-      await storeRecord("documents",source);
+      const doc=await persistDocument(file,type);
+      doc.projectId=projectKey();
+      if(type==="MODULAR") doc.roomName=roomName;
+      await storeRecord("documents",doc);
     }
-    await rebuildMergedDocket(type);
-    await renderBothDockets();
+    if(type==="GFC") renderDocSelectors();
+    else renderRoomModularUploadList(roomName);
     const status=type==="GFC"?$("gfcUploadStatus"):$("modularUploadStatus");
-    const doc=docsForType(type)[0];
-    if(status)status.textContent=doc?`${doc.sourceFiles.length} PDF(s) merged into one ${type==="GFC"?"GFC":"Modular"} docket · ${doc.pageCount} total pages.`:"No docket uploaded.";
+    if(status)status.textContent=type==="GFC"
+      ? `${docsForType(type).length} GFC PDF docket(s) stored for this project.`
+      : `${docsForType(type).filter(d=>normalize(d.roomName)===normalize(roomName)).length} Modular PDF(s) stored for ${roomName}.`;
+    await renderValidationDrawings();
+  }
+  function renderRoomModularUploadList(roomName=$("roomMappingSelect")?.value||"") {
+    const host=$("roomModularUploadList"); if(!host)return;
+    const docs=docsForType("MODULAR").filter(d=>normalize(d.roomName)===normalize(roomName));
+    host.innerHTML=docs.length?docs.map(d=>`<div class="room-modular-upload-item"><span>${escapeHtml(d.name)} · ${d.pageCount} pages</span></div>`).join(""):'<span class="muted-note">No Modular docket uploaded for this room.</span>';
+    const status=$("modularUploadStatus");
+    if(status)status.textContent=docs.length?`${docs.length} PDF(s) · ${docs.reduce((n,d)=>n+d.pageCount,0)} pages uploaded for ${roomName}.`:"No Modular docket uploaded for this room.";
   }
   function renderDocPrevNext() {
     $("modularPrevPageBtn")?.addEventListener("click",()=>stepModular(-1));
@@ -472,35 +481,56 @@
   document.addEventListener("DOMContentLoaded",async()=>{
     try {
       await loadStoredState();
-      $("gfcPdfInput")?.addEventListener("change",e=>uploadFiles([...e.target.files],"GFC").catch(err=>{console.error(err);alert("Could not merge/store GFC PDFs: "+err.message);}));
-      $("modularPdfInput")?.addEventListener("change",e=>uploadFiles([...e.target.files],"MODULAR").catch(err=>{console.error(err);alert("Could not merge/store Modular PDFs: "+err.message);}));
-      $("roomMappingSelect")?.addEventListener("change",renderBothDockets);
-      $("roomPageSearch")?.addEventListener("input",renderBothDockets);
+      $("gfcPdfInput")?.addEventListener("change",e=>uploadFiles([...e.target.files],"GFC").catch(err=>{console.error(err);alert("Could not store GFC PDFs. Check browser storage space.");}));
+      $("drawingSetTypeSelect")?.addEventListener("change",renderDocSelectors);
+      $("drawingDocumentSelect")?.addEventListener("change",e=>{activeMappingDocId=e.target.value;renderDrawingSetRoomCards();});
+      $("roomMappingSelect")?.addEventListener("change",()=>{renderDrawingSetRoomCards();renderDrawingMappingSummary();renderRoomModularUploadList();});
+      $("modularPdfInput")?.addEventListener("change",e=>{
+        const room=$("roomMappingSelect")?.value||"";
+        uploadFiles([...e.target.files],"MODULAR",room).catch(err=>{console.error(err);alert("Could not store Modular PDFs. Check browser storage space.");});
+        e.target.value="";
+      });
+      $("roomPageSearch")?.addEventListener("input",renderDrawingSetRoomCards);
       $("annotationTargetSelect")?.addEventListener("change",e=>{activeAnnotationTarget=e.target.value;renderValidationDrawings();});
       $("undoAnnotationBtn")?.addEventListener("click",undoAnnotation);
       $("clearAnnotationBtn")?.addEventListener("click",clearAnnotation);
       $("exportAnnotatedPdfsBtn")?.addEventListener("click",exportAnnotatedPDFs);
-      renderBothDockets();renderDocPrevNext();
-      const gfcMaster=docsForType("GFC")[0],modMaster=docsForType("MODULAR")[0];
-      if($("gfcUploadStatus"))$("gfcUploadStatus").textContent=gfcMaster?`${gfcMaster.sourceFiles.length} PDF(s) merged into one GFC docket · ${gfcMaster.pageCount} total pages.`:"No GFC docket uploaded.";
-      if($("modularUploadStatus"))$("modularUploadStatus").textContent=modMaster?`${modMaster.sourceFiles.length} PDF(s) merged into one Modular docket · ${modMaster.pageCount} total pages.`:"No Modular docket uploaded.";
+      renderDocSelectors();renderDocPrevNext();
       const oldLoad=window.loadQueueItem;
-      if(typeof oldLoad==="function")window.loadQueueItem=async function(index){const result=await oldLoad(index);await renderValidationDrawings();return result;};
+      if(typeof oldLoad==="function") {
+        window.loadQueueItem=async function(index){const result=await oldLoad(index);await renderValidationDrawings();return result;};
+      }
       const oldNavigate=window.navigateWithinActiveRoom;
-      if(typeof oldNavigate==="function")window.navigateWithinActiveRoom=async function(direction){
-        if(direction>0&&currentSKU){const room=currentSKU.room,indexes=getActiveRoomQueueIndexes(room);
-          if(indexes.length&&indexes.every(i=>validationQueue[i].status==="Completed")){renderRoomCompletionSummary(room);return;}}
-        hideRoomCompletionSummary();return oldNavigate(direction);
-      };
+      if(typeof oldNavigate==="function") {
+        window.navigateWithinActiveRoom=async function(direction) {
+          if(direction>0 && currentSKU) {
+            const room=currentSKU.room;
+            const indexes=getActiveRoomQueueIndexes(room);
+            if(indexes.length && indexes.every(i=>validationQueue[i].status==="Completed")) {
+              renderRoomCompletionSummary(room);
+              return;
+            }
+          }
+          hideRoomCompletionSummary();
+          return oldNavigate(direction);
+        };
+      }
       const oldSwitch=window.switchValidationRoom;
-      if(typeof oldSwitch==="function")window.switchValidationRoom=async function(room){
-        hideRoomCompletionSummary();const result=await oldSwitch(room);
-        if(roomIsQueueComplete(room))renderRoomCompletionSummary(room);return result;
-      };
+      if(typeof oldSwitch==="function") {
+        window.switchValidationRoom=async function(room) {
+          if(roomIsQueueComplete(room)) { hideRoomCompletionSummary(); await oldSwitch(room); renderRoomCompletionSummary(room); return; }
+          hideRoomCompletionSummary();
+          return oldSwitch(room);
+        };
+      }
       const oldRoomInit=window.initializeRoomConfiguration;
-      if(typeof oldRoomInit==="function")window.initializeRoomConfiguration=function(){oldRoomInit();renderBothDockets();};
-      if(typeof window.renderRoomPageCards==="function")window.renderRoomPageCards=renderBothDockets;
-    } catch(error){console.error("Drawing set initialization failed",error);}
+      if(typeof oldRoomInit==="function") {
+        window.initializeRoomConfiguration=function(){oldRoomInit();renderDocSelectors();renderDrawingSetRoomCards();};
+      }
+      // Replace the old single-PDF page-card renderer without changing its legacy mapping store.
+      if(typeof window.renderRoomPageCards==="function") window.renderRoomPageCards=renderDrawingSetRoomCards;
+      document.addEventListener("gfc-pdf-index-ready",()=>{if(!drawingDocs.some(d=>d.type==="GFC"))renderDocSelectors();});
+    } catch(error) { console.error("Drawing set initialization failed",error); }
   });
 
   window.renderDrawingSetRoomCards=renderDrawingSetRoomCards;

@@ -2102,139 +2102,58 @@ header h1{
 }
 
 
-/* Revision: consolidated GFC and Modular dockets shown simultaneously */
-.room-config-grid { grid-template-columns: minmax(0, 1fr); }
-.room-config-main { min-width: 0; width: 100%; }
-.room-docket-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 14px;
-  width: 100%;
-  align-items: start;
-  margin-top: 14px;
+/* Rollback layout: modular docket upload belongs to selected-room references */
+.room-modular-upload-card { margin-bottom: 12px; }
+.room-modular-upload-card input[type="file"] { display: none; }
+.room-modular-upload-list { display:flex; flex-direction:column; gap:5px; margin-top:8px; }
+.room-modular-upload-item {
+  padding:7px 9px; border:1px solid #dbe3ed; border-radius:7px;
+  background:#f8fafc; font-size:12px; overflow-wrap:anywhere;
 }
-.room-docket-column {
-  min-width: 0;
-  width: 100%;
-  border: 1px solid #d8e1ed;
-  border-radius: 12px;
-  padding: 12px;
-  background: #fff;
+.modular-validation-viewer {
+  margin-top: 12px; min-width:0; width:100%;
+  border:1px solid #d7dfeb; border-radius:10px; padding:10px; background:#fff;
 }
-.room-docket-column > h3 {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  margin: 0 0 10px;
+.modular-validation-layout {
+  display:grid; grid-template-columns: minmax(100px, 25%) minmax(0,1fr);
+  gap:10px; min-width:0; align-items:stretch;
 }
-.room-docket-preview {
-  width: 100%;
-  height: 260px;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  border: 1px solid #dce3ed;
-  border-radius: 8px;
-  background: #f7f9fc;
-  margin-bottom: 12px;
+.modular-validation-thumbnails {
+  display:flex; flex-direction:column; gap:8px;
+  max-height: min(72vh, 760px); overflow-y:auto; overflow-x:hidden;
+  padding:4px; border:1px solid #dbe3ed; border-radius:8px; background:#f8fafc;
 }
-.room-docket-preview h4 {
-  margin: 0;
-  padding: 7px 10px;
-  font-size: 12px;
-  color: #334155;
-  background: #eef2f7;
+.modular-page-tile {
+  display:flex; flex-direction:column; gap:5px; width:100%; min-width:0;
+  padding:6px; border:1px solid #d7dfeb; border-radius:8px;
+  background:#fff; color:#334155; text-align:left; cursor:pointer;
 }
-.room-docket-preview canvas {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 220px;
-  object-fit: contain;
+.modular-page-tile span {
+  font-size:10px; line-height:1.3; font-weight:650;
+  overflow-wrap:anywhere;
 }
-.docket-page-grid {
-  display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 8px;
-  max-height: 520px;
-  overflow: auto;
+.modular-page-tile canvas {
+  display:block; width:100%; height:auto; max-height:120px; object-fit:contain;
+  background:#fff; border-radius:4px;
 }
-.docket-page-grid .room-page-card-wrap { min-width: 0; }
-.docket-page-grid .room-page-card {
-  width: 100%;
-  min-height: 112px;
-  padding: 8px;
+.modular-page-tile.active { border:2px solid #2563eb; background:#eff6ff; }
+.modular-validation-expanded {
+  min-width:0; min-height:360px; display:flex; align-items:stretch;
+  border:1px solid #dbe3ed; border-radius:8px; overflow:auto; background:#f1f5f9;
 }
-.room-page-room-label {
-  display: block;
-  margin: 5px 0 3px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #155e75;
+.modular-validation-canvas-wrap {
+  position:relative; min-width:0; width:100%; min-height:360px;
+  display:flex; align-items:flex-start; justify-content:center; overflow:auto;
 }
-.docket-page-grid .room-page-text {
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+#modularValidationCanvas {
+  display:block; max-width:100%; height:auto; object-fit:contain;
 }
-.room-config-side {
-  display: block;
-  width: 100%;
-  margin-top: 14px;
-}
-.room-site-photos-card { width: 100%; }
-.room-page-preview-panel,
-#roomPagePreviewEmpty,
-#roomPagePreviewCanvas,
-#roomPageCards,
-#drawingSetTypeSelect,
-#drawingDocumentSelect,
-#roomPageMappingTitle,
-#roomPageFilterCount,
-#roomMappedTags { display: none !important; }
-
-.validation-drawings-split {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
-  gap: 12px;
-  width: 100%;
-  align-items: start;
-}
-.validation-drawing-column {
-  min-width: 0;
-  width: 100%;
-  border: 1px solid #d9e1ec;
-  border-radius: 10px;
-  padding: 8px;
-  background: #fff;
-}
-.validation-drawing-column > h3 {
-  margin: 2px 0 8px;
-  font-size: 14px;
-}
-.validation-drawing-column .pdf-body,
-.validation-drawing-column .pdf-scroll-container,
-.validation-drawing-column .modular-validation-canvas-wrap {
-  width: 100%;
-  max-height: 70vh;
-  min-height: 280px;
-  overflow: auto;
-}
-.validation-drawing-column canvas:not(.drawing-annotation-layer) {
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
-.validation-drawing-column .drawing-viewer-heading { display: block; }
-.validation-drawing-column .drawing-viewer-heading h3 { margin-bottom: 6px; }
-.validation-drawing-column .drawing-viewer-controls { display: flex; gap: 5px; }
-.validation-drawing-column .drawing-annotation-layer { position: absolute; }
-.pdf-panel { min-width: 0; }
-@media (max-width: 900px) {
-  .room-docket-split,
-  .validation-drawings-split { grid-template-columns: minmax(0,1fr); }
-  .docket-page-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#modularAnnotationCanvas { position:absolute; inset:0; width:100%; height:100%; }
+@media(max-width:1000px) {
+  .modular-validation-layout { grid-template-columns:minmax(0,1fr); }
+  .modular-validation-thumbnails {
+    flex-direction:row; max-height:170px; overflow-x:auto; overflow-y:hidden;
+  }
+  .modular-page-tile { flex:0 0 120px; width:120px; }
+  .modular-validation-expanded { min-height:260px; }
 }

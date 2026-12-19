@@ -2657,3 +2657,96 @@ header h1{
   #validationSection .validation-panels-row .sku-validation-content { grid-template-columns: minmax(0,1fr); }
   #validationSection .drawing-annotation-toolbar { min-height: auto; max-height: none; }
 }
+
+/* V17 fixes: remove injected GFC docket selector, single searchable category,
+   fill the validation viewport and allow Project Master to collapse. */
+#validationSection > .workspace {
+  grid-template-columns: 164px minmax(0, 1fr) !important;
+  height: calc(100vh - 150px) !important;
+  min-height: 720px !important;
+  align-items: stretch !important;
+}
+#validationSection > .workspace.project-master-collapsed {
+  grid-template-columns: 0 minmax(0, 1fr) !important;
+  gap: 0 !important;
+}
+#validationSection > .workspace.project-master-collapsed > .validation-room-sidebar {
+  display: none !important;
+}
+#validationSection .project-master-toggle {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid #d6e0ee;
+  border-radius: 8px;
+  background: #f7faff;
+  color: #173b67;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#validationSection .validation-main-layout {
+  min-height: 0 !important;
+  height: 100% !important;
+  grid-template-rows: 48px minmax(260px, 36%) 42px 42px minmax(300px, 1fr) !important;
+  overflow: hidden;
+}
+#validationSection .drawing-viewers-row,
+#validationSection .gfc-drawing-section,
+#validationSection .modular-validation-viewer,
+#validationSection .gfc-drawing-section .pdf-body,
+#validationSection .gfc-drawing-section .drawing-canvas-wrap,
+#validationSection .modular-validation-expanded,
+#validationSection .modular-validation-canvas-wrap {
+  min-height: 0 !important;
+  height: 100% !important;
+}
+#validationSection .gfc-drawing-section .pdf-body { flex: 1 1 auto !important; }
+#validationSection .gfc-drawing-section .drawing-canvas-wrap { width: 100%; overflow: auto; }
+#validationSection .gfc-drawing-section .validation-doc-select,
+#validationSection #gfcValidationDocSelect { display: none !important; }
+#validationSection #pdfCanvas { max-width: 100%; object-fit: contain; }
+#validationSection .validation-panels-row {
+  min-height: 0 !important;
+  height: 100% !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  overflow: hidden;
+}
+#validationSection .validation-panels-row .sku-validation-card,
+#validationSection .validation-panels-row .category-panel {
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: auto !important;
+}
+#validationSection .validation-panels-row .category-panel {
+  display: flex !important;
+  flex-direction: column !important;
+}
+#validationSection .validation-panels-row .category-panel #categorySearch {
+  width: 100%;
+  flex: 0 0 38px;
+  min-height: 38px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+}
+#validationSection .validation-panels-row .category-panel #categoryDropdown { display: none !important; }
+#validationSection .validation-panels-row #checklistContainer {
+  display: block !important;
+  flex: 1 1 auto !important;
+  min-height: 180px !important;
+  height: auto !important;
+  overflow-y: auto !important;
+  border: 1px solid #e1e6ee;
+  border-radius: 8px;
+}
+#validationSection .validation-panels-row .category-panel #overallRemarks { flex: 0 0 auto; }
+#validationSection .validation-panels-row .category-panel #saveValidationBtn { flex: 0 0 auto; }
+#validationSection .validation-panels-row #selectedCategoryContainer { display: none !important; }
+@media (max-width: 1000px) {
+  #validationSection > .workspace { height: auto !important; min-height: 0 !important; }
+  #validationSection .validation-main-layout { height: auto !important; overflow: visible; }
+  #validationSection .validation-panels-row { height: auto !important; grid-template-columns: 1fr !important; overflow: visible; }
+  #validationSection .validation-panels-row .sku-validation-card,
+  #validationSection .validation-panels-row .category-panel { height: auto !important; min-height: 360px !important; }
+}

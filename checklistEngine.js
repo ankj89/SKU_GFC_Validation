@@ -202,9 +202,13 @@ function getCategoryCoordinationChecks(category) {
 }
 
 function createCategoryBlock(category) {
-    const config = CHECKLIST_CONFIG[category] || {};
+    const normalizedCategory = String(category || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const configKey = Object.keys(CHECKLIST_CONFIG).find(key =>
+        key.toLowerCase().replace(/[^a-z0-9]/g, "") === normalizedCategory
+    ) || category;
+    const config = CHECKLIST_CONFIG[configKey] || {};
     const checklist = config.checklist || [];
-    const coordination = config.coordinationChecklist || getCategoryCoordinationChecks(category);
+    const coordination = config.coordinationChecklist || getCategoryCoordinationChecks(configKey);
     const block = document.createElement("div");
     block.className = "category-block";
     block.dataset.category = category;

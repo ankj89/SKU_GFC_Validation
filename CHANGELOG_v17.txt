@@ -1,0 +1,24 @@
+GFC Validation V17 – drawing, category checklist and workspace corrections
+
+Baseline: GFC_Validation_v16_Approved_UI_Layout_Presentation_Only.zip
+
+Changes:
+1. Removed the dynamically injected GFC docket selector from the GFC drawing canvas. The selected GFC docket remains controlled by the existing room-to-page mapping.
+2. Fixed category checklist lookup so saved/display category labels resolve to the existing CHECKLIST_CONFIG key despite differences in spaces, underscores, hyphens and capitalization. Existing checklist questions and coordination checks are unchanged.
+3. Changed category selection to one category per SKU. Added a searchable datalist-backed category input and retained the existing internal select ID for compatibility. Existing saved records with multiple categories are reduced to the first category when loaded.
+4. Added a Project Master collapse/expand control. Collapsing the sidebar releases its width to the validation workspace.
+5. Adjusted viewport sizing so the SKU Validation and Category Validation panels occupy the available lower workspace and scroll independently.
+
+Files changed from V16:
+- index.html
+- app.js
+- checklistEngine.js
+- drawingSets.js
+- style.css
+
+No SKU validation fields, category checklist question text, checklist status controls, remarks fields, or save workflow were intentionally redesigned.
+
+Verification:
+- JavaScript syntax checks passed for app.js, checklistEngine.js, drawingSets.js and pdfViewer.js.
+- HTML parser check passed.
+- Browser functional verification was not performed in this environment. Please verify with the project data in the target browser, particularly GFC PDF rendering and checklist restoration.

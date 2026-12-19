@@ -331,6 +331,8 @@
     document.querySelector(".sku-navigation")?.classList.remove("hidden");
   }
   async function renderValidationDrawings() {
+    // Remove the legacy injected docket selector if a prior render created it.
+    $("gfcValidationDocSelect")?.remove();
     if(!currentSKU) return;
     const legacyEmpty=$("roomPageFilterEmpty"); if(legacyEmpty) legacyEmpty.remove();
     if($("pdfCanvas")) $("pdfCanvas").style.display="";
@@ -349,7 +351,8 @@
       const c=$("pdfCanvas"); if(c){const ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);}
     }
     await renderModularValidationTiles(mod);
-    renderDocSelectForValidation("GFC",gfc);
+    // GFC docket selection is driven by the active room mapping; do not inject
+    // a second file dropdown into the drawing canvas.
 
   }
   function getModularEntries(modDocs) {

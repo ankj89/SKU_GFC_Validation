@@ -325,6 +325,12 @@ function populateCategoryDropdown(){
             formatCategoryName(category);
 
         dropdown.appendChild(option);
+        const datalist = document.getElementById("categoryOptions");
+        if (datalist) {
+            const suggestion = document.createElement("option");
+            suggestion.value = option.textContent;
+            datalist.appendChild(suggestion);
+        }
 
     });
 
@@ -349,18 +355,14 @@ document
             return;
         }
 
-        if(
-            !selectedCategoryBasket.includes(value)
-        ){
-
-            selectedCategoryBasket.push(value);
-
+        // A SKU is associated with one category only.
+        selectedCategoryBasket = [value];
+        const search = document.getElementById("categorySearch");
+        if (search) {
+            const option = Array.from(this.options).find(item => item.value === value);
+            if (option) search.value = option.textContent;
         }
-
-        this.selectedIndex=-1;
-
         renderSelectedCategories();
-
         generateChecklist();
 
     }
@@ -555,35 +557,18 @@ function showPredictionMessage(
 
 document
 .getElementById("categorySearch")
-?.addEventListener(
-
-    "input",
-
-    function(){
-
-        const text =
-            this.value.toLowerCase();
-
-        const dropdown =
-            document.getElementById(
-                "categoryDropdown"
-            );
-
-        Array.from(dropdown.options)
-        .forEach(option=>{
-
-            option.hidden =
-
-                !option.textContent
-                .toLowerCase()
-                .includes(text);
-
-        });
-
+?.addEventListener("change", function () {
+    const text = this.value.trim().toLowerCase();
+    const dropdown = document.getElementById("categoryDropdown");
+    if (!dropdown || !text) return;
+    const option = Array.from(dropdown.options).find(item =>
+        item.textContent.trim().toLowerCase() === text || item.value.trim().toLowerCase() === text
+    );
+    if (option) {
+        dropdown.value = option.value;
+        dropdown.dispatchEvent(new Event("change", { bubbles: true }));
     }
-
-);
-
+});
 
 // =====================================
 // RENDER CATEGORY CHIPS
@@ -601,8 +586,16 @@ function renderSelectedCategories(){
     }
 
     container.innerHTML="";
+    const categorySearch = document.getElementById("categorySearch");
+    if (categorySearch) {
+        const selected = selectedCategoryBasket[0];
+        const option = Array.from(document.getElementById("categoryDropdown")?.options || [])
+            .find(item => item.value === selected);
+        categorySearch.value = option ? option.textContent : (selected || "");
+    }
 
     selectedCategoryBasket
+    .slice(0, 1)
     .forEach(category=>{
 
         const chip =
@@ -713,17 +706,7 @@ document.getElementById("missingRemarks").value =
     saved.missingRemarks || "";
 
     
-    selectedCategoryBasket =
-
-        JSON.parse(
-
-            JSON.stringify(
-
-                saved.categories || []
-
-            )
-
-        );
+    selectedCategoryBasket = (saved.categories || []).slice(0, 1);
 
     renderSelectedCategories();
 
@@ -836,6 +819,22 @@ renderCurrentSKU=function(){
 // =====================================
 
 populateCategoryDropdown();
+
+// Project Master sidebar collapse / expand control.
+(() => {
+    const workspace = document.querySelector("#validationSection > .workspace");
+    const toggle = document.getElementById("projectMasterToggleBtn");
+    if (!workspace || !toggle) return;
+    toggle.addEventListener("click", () => {
+        const collapsed = workspace.classList.toggle("project-master-collapsed");
+        toggle.setAttribute("aria-expanded", String(!collapsed));
+        toggle.title = collapsed ? "Expand Project Master" : "Collapse Project Master";
+        toggle.textContent = collapsed ? "☰ Project Master" : "☰ Project Master";
+        requestAnimationFrame(() => {
+            if (typeof renderValidationDrawings === "function") renderValidationDrawings();
+        });
+    });
+})();
 
 // =====================================
 // APP.JS - PART 3

@@ -280,6 +280,8 @@
     <div class="validation-main-layout">
             <div class="sku-navigation">
 
+    <button type="button" id="projectMasterToggleBtn" class="project-master-toggle" aria-expanded="true" title="Collapse Project Master">☰ Project Master</button>
+
     <button id="prevSkuBtn">
         ◀
     </button>
@@ -525,15 +527,14 @@
 
             <input
                 id="categorySearch"
-                placeholder="Search Category">
-
-            <div id="selectedCategoryContainer"></div>
-
-            <select
-                id="categoryDropdown"
-                multiple>
-
-            </select>
+                type="search"
+                list="categoryOptions"
+                autocomplete="off"
+                placeholder="Search or select category…"
+                aria-label="Search or select one category">
+            <datalist id="categoryOptions"></datalist>
+            <select id="categoryDropdown" aria-hidden="true" tabindex="-1" style="display:none"></select>
+            <div id="selectedCategoryContainer" class="visually-hidden"></div>
 
             <div id="checklistContainer"></div>
 

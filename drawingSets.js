@@ -352,33 +352,36 @@
     renderDocSelectForValidation("GFC",gfc);
 
   }
+  function getModularEntries(modDocs) {
+    const entries=[];
+    modDocs.forEach(({doc,pages})=>pages.forEach(page=>entries.push({doc,page})));
+    return entries;
+  }
   async function renderModularValidationTiles(modDocs) {
-    const host=$("modularValidationThumbnails"),canvas=$("modularValidationCanvas"),label=$("modularValidationPageLabel");
-    if(!host||!canvas)return;
-    const entries=[];modDocs.forEach(({doc,pages})=>pages.forEach(page=>entries.push({doc,page})));
+    const canvas=$("modularValidationCanvas"),label=$("modularValidationPageLabel");
+    const counter=$("modularPageCounter");
+    if(!canvas||!label)return;
+    const entries=getModularEntries(modDocs);
     if(!entries.length){
-      host.innerHTML='<div class="muted-note">No Modular docket uploaded for this room.</div>';
-      label.textContent="No pages uploaded for this room";canvas.width=1;canvas.height=1;
+      label.textContent="No pages uploaded for this room";
+      if(counter)counter.textContent="Page 0 / 0";
+      canvas.width=1;canvas.height=1;
       const ann=$("modularAnnotationCanvas");if(ann){ann.width=1;ann.height=1;}
+      $("modularPrevPageBtn")?.setAttribute("disabled","disabled");
+      $("modularNextPageBtn")?.setAttribute("disabled","disabled");
       return;
     }
-    if(!entries.some(x=>x.doc.id===activeModularDocId&&x.page===activeModularPage)){activeModularDocId=entries[0].doc.id;activeModularPage=entries[0].page;}
-    host.innerHTML=entries.map((entry,i)=>{
-      const meta=pageMetadata(entry.doc,entry.page);
-      return `<button type="button" class="modular-validation-page-card ${entry.doc.id===activeModularDocId&&entry.page===activeModularPage?"active":""}" data-modular-entry="${i}">
-        <b>${escapeHtml(entry.doc.name)} · Page ${entry.page}</b><span>Room: ${escapeHtml(meta.room)}</span><span>Category: ${escapeHtml(meta.category)}</span>
-      </button>`;
-    }).join("");
-    const active=entries.find(x=>x.doc.id===activeModularDocId&&x.page===activeModularPage)||entries[0];
-    label.textContent=`${active.doc.name} · Page ${active.page} / ${active.doc.pageCount}`;
-    await renderDocPage(active.doc,active.page,canvas,1.65);
+    let index=entries.findIndex(x=>x.doc.id===activeModularDocId&&x.page===activeModularPage);
+    if(index<0)index=0;
+    const active=entries[index];
+    activeModularDocId=active.doc.id;activeModularPage=active.page;
+    label.textContent=`${active.doc.name} · Page ${active.page}`;
+    if(counter)counter.textContent=`Page ${index+1} / ${entries.length}`;
+    const prev=$("modularPrevPageBtn"),next=$("modularNextPageBtn");
+    if(prev)prev.disabled=index===0;
+    if(next)next.disabled=index===entries.length-1;
+    await renderDocPage(active.doc,active.page,canvas,1.8);
     setupAnnotationCanvas($("modularAnnotationCanvas"),active.doc.id,active.page);
-    host.querySelectorAll("[data-modular-entry]").forEach(btn=>btn.addEventListener("click",async()=>{
-      const entry=entries[Number(btn.dataset.modularEntry)];activeModularDocId=entry.doc.id;activeModularPage=entry.page;
-      host.querySelectorAll(".modular-validation-page-card").forEach(el=>el.classList.remove("active"));btn.classList.add("active");
-      label.textContent=`${entry.doc.name} · Page ${entry.page} / ${entry.doc.pageCount}`;
-      await renderDocPage(entry.doc,entry.page,canvas,1.65);setupAnnotationCanvas($("modularAnnotationCanvas"),entry.doc.id,entry.page);
-    }));
   }
   function renderDocSelectForValidation(type, list) {
     const id=type==="GFC"?"gfcValidationDocSelect":"modularValidationDocSelect";
@@ -535,15 +538,21 @@
     const pages=mappedPages(currentSKU?.room,d.id),i=pages.indexOf(activeGfcPage);
     activeGfcPage=pages[i+dir]||activeGfcPage;renderValidationDrawings();
   }
-  function stepModular(dir) {
-    const d=drawingDocs.find(x=>x.id===activeModularDocId);if(!d)return;
-    const pages=mappedPages(currentSKU?.room,d.id),i=pages.indexOf(activeModularPage);
-    activeModularPage=pages[i+dir]||activeModularPage;renderValidationDrawings();
+  async function stepModular(dir) {
+    const entries=getModularEntries(roomDocs("MODULAR"));
+    const index=entries.findIndex(x=>x.doc.id===activeModularDocId&&x.page===activeModularPage);
+    const next=entries[index+dir];
+    if(!next)return;
+    activeModularDocId=next.doc.id;
+    activeModularPage=next.page;
+    await renderValidationDrawings();
   }
 
   document.addEventListener("DOMContentLoaded",async()=>{
     try {
       await loadStoredState();
+      $("modularPrevPageBtn")?.addEventListener("click",()=>stepModular(-1));
+      $("modularNextPageBtn")?.addEventListener("click",()=>stepModular(1));
       $("gfcPdfInput")?.addEventListener("change",e=>uploadFiles([...e.target.files],"GFC").catch(err=>{console.error(err);alert("Could not store GFC PDFs. Check browser storage space.");}));
       $("resetDrawingDataBtn")?.addEventListener("click",async()=>{
         if(!confirm("Reset all GFC and Modular PDF uploads, room page mappings and drawing annotations for this project? Site photographs and BOQ data will not be deleted."))return;

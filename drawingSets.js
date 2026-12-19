@@ -137,22 +137,7 @@
   const normalize = value => String(value || "").trim().toLowerCase().replace(/[_-]+/g," ").replace(/\s+/g," ");
   function docsForType(type) { return drawingDocs.filter(d => d.type === type && d.isMergedDocket); }
   function selectedDoc() { return drawingDocs.find(d => d.id === activeMappingDocId); }
-  function renderDocSelectors() {
-    const type = $("drawingSetTypeSelect")?.value || "GFC";
-    const select = $("drawingDocumentSelect");
-    if (!select) return;
-    const docs = docsForType(type);
-    select.innerHTML = "";
-    docs.forEach(d => {
-      const opt = document.createElement("option");
-      opt.value = d.id;
-      opt.textContent = `${d.name} (${d.pageCount} pages)`;
-      select.appendChild(opt);
-    });
-    if (!docs.some(d=>d.id===activeMappingDocId)) activeMappingDocId = docs[0]?.id || "";
-    select.value = activeMappingDocId;
-    renderDrawingSetRoomCards();
-  }
+  function renderDocSelectors() { return renderBothDockets(); }
   async function renderDocPage(doc, pageNo, canvas, scale = 1.8) {
     if (!doc || !canvas) return;
     const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(doc.bytes.slice(0)) }).promise;
@@ -163,75 +148,96 @@
     await page.render({ canvasContext: ctx, viewport }).promise;
   }
   function pageText(doc, n) { return doc?.pageIndex?.find(p=>p.page===n)?.text || ""; }
-  async function renderDrawingSetRoomCards() {
-    const container = $("roomPageCards");
-    const room = $("roomMappingSelect")?.value || "";
-    const doc = selectedDoc();
-    const type = $("drawingSetTypeSelect")?.value || "GFC";
-    if (!container) return;
-    const title = $("roomPageMappingTitle");
-    if (title) title.textContent = `${type === "GFC" ? "GFC" : "Modular"} pages for ${room || "selected room"}`;
-    if (!doc) {
-      container.innerHTML = `<div class="empty-state">Upload one or more ${type === "GFC" ? "GFC" : "Modular"} docket PDFs in Project Setup.</div>`;
-      $("roomPageFilterCount") && ($("roomPageFilterCount").textContent = "0 pages");
+  function inferRoomName(text, fallback) {
+    const t=String(text||"");
+    const patterns=[
+      /\bMASTER\s*BEDROOM\s*[-:]?\s*\d*\b/i, /\bGUEST\s*BEDROOM\s*[-:]?\s*\d*\b/i,
+      /\bBEDROOM\s*[-:]?\s*\d+\b/i, /\bLIVING(?:\s*ROOM)?\b/i,
+      /\bDINING(?:\s*ROOM)?\b/i, /\bKITCHEN\b/i, /\bFOYER\b/i,
+      /\bTOILET\s*[-:]?\s*\d*\b/i, /\bBATHROOM\s*[-:]?\s*\d*\b/i,
+      /\bBALCONY\b/i, /\bUTILITY\b/i
+    ];
+    for(const re of patterns){const m=t.match(re);if(m)return m[0].replace(/\s+/g," ").trim();}
+    return fallback || "Room not identified";
+  }
+  async function renderOneDocket(type) {
+    const doc=docsForType(type)[0];
+    const room=$("roomMappingSelect")?.value||"";
+    const isGfc=type==="GFC";
+    const container=$(isGfc?"gfcRoomPageCards":"modularRoomPageCards");
+    const canvas=$(isGfc?"gfcRoomPreviewCanvas":"modularRoomPreviewCanvas");
+    const title=$(isGfc?"gfcRoomPreviewTitle":"modularRoomPreviewTitle");
+    const count=$(isGfc?"gfcDocketPageCount":"modularDocketPageCount");
+    const tags=$(isGfc?"gfcRoomMappedTags":"modularRoomMappedTags");
+    if(!container)return;
+    if(!doc){
+      container.innerHTML='<div class="empty-state">No docket uploaded.</div>';
+      if(count)count.textContent="(0 pages)";
+      if(title)title.textContent="No docket uploaded";
+      if(canvas){canvas.width=1;canvas.height=1;}
+      if(tags)tags.innerHTML='<span class="muted-note">No pages mapped.</span>';
       return;
     }
-    const search = ($("roomPageSearch")?.value || "").toLowerCase().trim();
-    const mapped = new Set(mappedPages(room, doc.id));
-    const fullHomePages = new Set((drawingMappings["full home"]?.[doc.id] || []).map(Number));
-    const filtered = Array.from({length:doc.pageCount},(_,i)=>i+1).filter(n => {
-      const text = pageText(doc,n).toLowerCase();
-      return !search || `page ${n} ${doc.name} ${text}`.includes(search);
+    if(count)count.textContent=`(${doc.pageCount} pages)`;
+    const mapped=new Set(mappedPages(room,doc.id));
+    const full=new Set((drawingMappings["full home"]?.[doc.id]||[]).map(Number));
+    const search=($("roomPageSearch")?.value||"").toLowerCase().trim();
+    const pageNumbers=Array.from({length:doc.pageCount},(_,i)=>i+1).filter(n=>{
+      const text=pageText(doc,n), detected=inferRoomName(text,mapped.has(n)?room:"Room not identified");
+      return !search||(`${n} ${doc.name} ${text} ${detected}`).toLowerCase().includes(search);
     });
-    $("roomPageFilterCount") && ($("roomPageFilterCount").textContent = `${filtered.length} of ${doc.pageCount} pages`);
-    container.innerHTML = filtered.map(n=>`
-      <article class="room-page-card-wrap">
-        <button type="button" class="room-page-card ${mapped.has(n)?"selected":""}" data-drawing-page="${n}">
+    container.innerHTML=pageNumbers.map(n=>{
+      const text=pageText(doc,n);
+      const detected=inferRoomName(text,mapped.has(n)?room:"Room not identified");
+      return `<article class="room-page-card-wrap">
+        <button type="button" class="room-page-card ${mapped.has(n)?"selected":""}" data-page="${n}">
           <span class="room-page-top"><b>${escapeHtml(doc.name)} · Page ${n}</b><span>${mapped.has(n)?"Mapped":"＋ Map page"}</span></span>
-          <span class="room-page-text">${escapeHtml(pageText(doc,n).slice(0,240) || "No extractable text; inspect the page preview.")}</span>
+          <span class="room-page-room-label">Room: ${escapeHtml(detected)}</span>
+          <span class="room-page-text">${escapeHtml(text.slice(0,180)||"No extractable text")}</span>
         </button>
-        <button type="button" class="full-home-toggle ${fullHomePages.has(n)?"active":""}" data-drawing-fullhome="${n}">
-          ${fullHomePages.has(n)?"✓ Full-home · mapped to all rooms":"＋ Mark as full-home drawing"}
-        </button>
-      </article>`).join("") || '<div class="empty-state">No pages match this search.</div>';
-    container.querySelectorAll("[data-drawing-page]").forEach(btn => btn.addEventListener("click",()=>{
-      const n=Number(btn.dataset.drawingPage);
-      const key=normalize(room);
-      if(!drawingMappings[key]) drawingMappings[key]={};
-      const pages=new Set(drawingMappings[key][doc.id]||[]);
-      pages.has(n)?pages.delete(n):pages.add(n);
-      drawingMappings[key][doc.id]=[...pages].sort((a,b)=>a-b);
-      saveMappings(); renderDrawingSetRoomCards(); renderDrawingMappingSummary();
-    }));
-    container.querySelectorAll("[data-drawing-fullhome]").forEach(btn=>btn.addEventListener("click",()=>{
-      const n=Number(btn.dataset.drawingFullhome);
+        <button type="button" class="full-home-toggle ${full.has(n)?"active":""}" data-fullhome="${n}">${full.has(n)?"✓ Full-home":"＋ Mark as full-home drawing"}</button>
+      </article>`;
+    }).join("")||'<div class="empty-state">No pages match this search.</div>';
+    const showPreview=async n=>{
+      if(title)title.textContent=`${type==="GFC"?"GFC":"Modular"} Docket · Page ${n}${type==="MODULAR"?" · "+inferRoomName(pageText(doc,n),mapped.has(n)?room:"Room not identified"):""}`;
+      await renderDocPage(doc,n,canvas,2.2);
+    };
+    if(pageNumbers.length) await showPreview(pageNumbers[0]);
+    container.querySelectorAll("[data-page]").forEach(btn=>{
+      btn.addEventListener("click",()=>{
+        const n=Number(btn.dataset.page),roomKey=normalize(room);
+        if(!drawingMappings[roomKey])drawingMappings[roomKey]={};
+        const pages=new Set(drawingMappings[roomKey][doc.id]||[]);
+        pages.has(n)?pages.delete(n):pages.add(n);
+        drawingMappings[roomKey][doc.id]=[...pages].sort((a,b)=>a-b);
+        saveMappings();renderBothDockets();
+      });
+      btn.addEventListener("mouseenter",()=>showPreview(Number(btn.dataset.page)));
+    });
+    container.querySelectorAll("[data-fullhome]").forEach(btn=>btn.addEventListener("click",()=>{
+      const n=Number(btn.dataset.fullhome);
       if(!drawingMappings["full home"])drawingMappings["full home"]={};
       const pages=new Set(drawingMappings["full home"][doc.id]||[]);
       pages.has(n)?pages.delete(n):pages.add(n);
       drawingMappings["full home"][doc.id]=[...pages].sort((a,b)=>a-b);
-      saveMappings();renderDrawingSetRoomCards();renderDrawingMappingSummary();
+      saveMappings();renderBothDockets();
     }));
-    const previewN = filtered[0] || 1;
-    const previewCanvas = $("roomPagePreviewCanvas");
-    const previewTitle = $("roomPagePreviewTitle");
-    if (previewTitle) previewTitle.textContent = `${type === "GFC" ? "GFC" : "Modular"} · ${doc.name} · Page ${previewN}`;
-    try { await renderDocPage(doc, previewN, previewCanvas, 2.4); } catch(e) { console.warn("Room preview render failed",e); }
-    container.querySelectorAll("[data-drawing-page]").forEach(btn=>btn.addEventListener("mouseenter",async()=>{
-      const n=Number(btn.dataset.drawingPage);
-      if(previewTitle) previewTitle.textContent=`${type==="GFC"?"GFC":"Modular"} · ${doc.name} · Page ${n}`;
-      await renderDocPage(doc,n,previewCanvas,2.4);
-    }));
+    if(tags)tags.innerHTML=mapped.size?[...mapped].sort((a,b)=>a-b).map(n=>`<span class="mapping-tag">Page ${n}</span>`).join(""):'<span class="muted-note">No pages mapped.</span>';
+  }
+  async function renderBothDockets() {
+    await Promise.all([renderOneDocket("GFC"),renderOneDocket("MODULAR")]);
     renderDrawingMappingSummary();
   }
+  function renderDrawingSetRoomCards(){ return renderBothDockets(); }
   function renderDrawingMappingSummary() {
-    const rooms = typeof getProjectRoomNames==="function" ? getProjectRoomNames() : [];
-    const docs = drawingDocs;
-    const mappedRoomCount = rooms.filter(r=>docs.some(d=>mappedPages(r,d.id).length)).length;
-    const pageCount = docs.reduce((sum,d)=>sum+mappedPages($("roomMappingSelect")?.value,d.id).length,0);
+    const rooms=typeof getProjectRoomNames==="function"?getProjectRoomNames():[];
+    const docs=drawingDocs.filter(d=>d.isMergedDocket);
+    const mappedRooms=rooms.filter(r=>docs.some(d=>mappedPages(r,d.id).length));
+    const room=$("roomMappingSelect")?.value||"";
+    const pageCount=docs.reduce((sum,d)=>sum+mappedPages(room,d.id).length,0);
     const el=$("roomMappingSummary");
-    if(el) el.textContent=`${mappedRoomCount} of ${rooms.length} rooms mapped · ${pageCount} page(s) for selected room`;
-    const tags=$("roomMappedTags");
-    if(tags) tags.innerHTML=docs.map(d=>mappedPages($("roomMappingSelect")?.value,d.id).map(n=>`<span class="mapping-tag">${d.type} · ${escapeHtml(d.name)} · p.${n}</span>`).join("")).join("") || '<span class="muted-note">No pages mapped yet.</span>';
+    if(el)el.textContent=`${mappedRooms.length} of ${rooms.length} rooms mapped · ${pageCount} mapped page(s) for selected room`;
+    const legacy=$("roomMappedTags");if(legacy)legacy.innerHTML="";
   }
   function escapeHtml(s) { return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 

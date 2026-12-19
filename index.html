@@ -210,7 +210,10 @@
 <section id="roomConfigSection" class="card hidden room-config-section">
   <div class="section-heading">
     <div><h2>Room Configuration & Site Reference</h2><p>Map each room to all relevant GFC pages. The same page can be mapped to multiple rooms.</p></div>
-    <span id="roomMappingSummary" class="mapping-summary">No rooms mapped</span>
+    <div class="room-config-header-actions">
+      <span id="roomMappingSummary" class="mapping-summary">No rooms mapped</span>
+      <button type="button" id="resetDrawingDataBtn" class="secondary-btn reset-drawing-data-btn">Reset drawing uploads &amp; mappings</button>
+    </div>
   </div>
   <div class="room-config-grid">
     <div class="room-config-main">
@@ -322,13 +325,11 @@
           <div class="drawing-viewer-heading">
             <h3>Modular Docket – <span id="modularValidationPageLabel">No pages uploaded for this room</span></h3>
           </div>
-          <div class="modular-validation-layout">
-            <div id="modularValidationThumbnails" class="modular-validation-thumbnails"></div>
-            <div class="modular-validation-expanded">
-              <div class="modular-validation-canvas-wrap">
-                <canvas id="modularValidationCanvas"></canvas>
-                <canvas id="modularAnnotationCanvas" class="drawing-annotation-layer"></canvas>
-              </div>
+          <div id="modularValidationThumbnails" class="modular-validation-page-cards"></div>
+          <div class="modular-validation-expanded">
+            <div class="modular-validation-canvas-wrap">
+              <canvas id="modularValidationCanvas"></canvas>
+              <canvas id="modularAnnotationCanvas" class="drawing-annotation-layer"></canvas>
             </div>
           </div>
         </section>

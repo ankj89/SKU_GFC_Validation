@@ -55,6 +55,48 @@
       req.onerror = () => reject(req.error);
     });
   }
+  async function deleteRecords(store, predicate) {
+    const db=await openDB();
+    const records=await getAllRecords(store);
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(store,"readwrite");
+      const os=tx.objectStore(store);
+      records.filter(predicate).forEach(r=>os.delete(r.key || r.id));
+      tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error);
+    });
+  }
+  async function buildPageIndex(doc) {
+    if(doc.pageIndex?.length===doc.pageCount) return doc;
+    const pdf=await pdfjsLib.getDocument({data:new Uint8Array(doc.bytes.slice(0))}).promise;
+    const pageIndex=[];
+    for(let n=1;n<=pdf.numPages;n++){
+      const page=await pdf.getPage(n);
+      const content=await page.getTextContent();
+      pageIndex.push({page:n,text:(content.items||[]).map(x=>x.str||"").join(" ")});
+    }
+    doc.pageIndex=pageIndex;
+    await storeRecord("documents",doc);
+    return doc;
+  }
+  function pageMetadata(doc,pageNo) {
+    const text=pageText(doc,pageNo).replace(/\s+/g," ").trim();
+    const readLabel=(labels)=>{
+      for(const label of labels){
+        const re=new RegExp("\\b"+label+"\\s*[:：-]\\s*([^|;]{2,100}?)(?=\\s+(?:DRAWING\\s+NO|DRAWING\\s+NAME|REVISION|DATE|DRAWN\\s+BY|PROJECT\\s+ID|SUPER\\s+CATEGORY|SUB\\s+SUPER\\s+CATEGORY)\\s*[:：-]|[|;]|$)","i");
+        const m=text.match(re); if(m)return m[1].trim();
+      }
+      return "";
+    };
+    const room=readLabel(["ROOM NAME","ROOM"])||doc.roomName||"";
+    let category="";
+    const re=/Super\s+Category\s*[:：-]\s*([^|;]{2,80})/gi;
+    let m;
+    while((m=re.exec(text))){
+      const before=text.slice(Math.max(0,m.index-5),m.index);
+      if(!/Sub\s*$/i.test(before)){category=m[1].trim().split(/\s+(?:Sub Super Category|SKU|Description)\s*[:：-]/i)[0].trim();break;}
+    }
+    return {room:room||"Room not identified",category:category||"Category not identified"};
+  }
   const uid = () => `doc_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
   const mapKey = (docId, page) => `${docId}::${Number(page)}`;
 
@@ -74,19 +116,47 @@
       textPages.push({ page: n, text: (text.items || []).map(x => x.str || "").join(" ") });
     }
     doc.pageIndex = textPages;
+    await storeRecord("documents", doc);
     drawingDocs.push(doc);
     return doc;
   }
   async function loadStoredState() {
-    const all = await getAllRecords("documents");
-    const current = all.filter(d => d.projectId === projectKey());
-    drawingDocs = current;
-    drawingDocs.forEach(d => { d.projectId = projectKey(); });
-    try { drawingMappings = JSON.parse(localStorage.getItem(mappingKey()) || "{}"); }
-    catch { drawingMappings = {}; }
-    const anns = await getAllRecords("annotations");
-    annotationRecords = {};
-    anns.filter(a => a.projectId === projectKey()).forEach(a => annotationRecords[a.key] = a);
+    const all=await getAllRecords("documents");
+    const current=all.filter(d=>d.projectId===projectKey());
+    const dedup=new Map();
+    current.forEach(doc=>{
+      const key=[doc.type,doc.name,doc.size,doc.roomName||""].join("::");
+      const old=dedup.get(key);
+      if(!old || String(doc.addedAt||"")>String(old.addedAt||"")) dedup.set(key,doc);
+    });
+    // Retain only the latest upload batch for each docket type / room. This removes stale
+    // docket copies from earlier sessions while preserving PDFs selected together.
+    const candidates=[...dedup.values()];
+    const latestByGroup={};
+    candidates.forEach(d=>{
+      const group=d.type==="GFC"?"GFC":`MODULAR::${normalize(d.roomName)}`;
+      const time=Date.parse(d.addedAt||0)||0;
+      latestByGroup[group]=Math.max(latestByGroup[group]||0,time);
+    });
+    drawingDocs=candidates.filter(d=>{
+      const group=d.type==="GFC"?"GFC":`MODULAR::${normalize(d.roomName)}`;
+      const time=Date.parse(d.addedAt||0)||0;
+      return latestByGroup[group]-time<=10*60*1000;
+    });
+    const keep=new Set(drawingDocs.map(d=>d.id));
+    if(drawingDocs.length!==current.length)
+      await deleteRecords("documents",d=>d.projectId===projectKey()&&!keep.has(d.id));
+    for(const doc of drawingDocs) await buildPageIndex(doc);
+    try { drawingMappings=JSON.parse(localStorage.getItem(mappingKey())||"{}"); }
+    catch { drawingMappings={}; }
+    // Modular PDFs are assigned by selected room at upload; old manual mappings are discarded.
+    Object.keys(drawingMappings).forEach(room=>{
+      drawingDocs.filter(d=>d.type==="MODULAR").forEach(d=>{if(drawingMappings[room])delete drawingMappings[room][d.id];});
+    });
+    saveMappings();
+    const anns=await getAllRecords("annotations");
+    annotationRecords={};
+    anns.filter(a=>a.projectId===projectKey()).forEach(a=>annotationRecords[a.key]=a);
   }
   function saveMappings() {
     localStorage.setItem(mappingKey(), JSON.stringify(drawingMappings));
@@ -94,7 +164,7 @@
       // Legacy GFC page mapping is intentionally left intact.
     }
     const msg = $("roomMappingSaveMsg");
-    if (msg) msg.textContent = "GFC and Modular docket room mappings saved in this browser.";
+    if (msg) msg.textContent = "GFC room page mappings saved in this browser.";
   }
   function mappedPages(room, docId) {
     const roomKey = normalize(room);
@@ -158,6 +228,7 @@
       <article class="room-page-card-wrap">
         <button type="button" class="room-page-card ${mapped.has(n)?"selected":""}" data-drawing-page="${n}">
           <span class="room-page-top"><b>${escapeHtml(doc.name)} · Page ${n}</b><span>${mapped.has(n)?"Mapped":"＋ Map page"}</span></span>
+          <span class="room-page-meta">Room: ${escapeHtml(pageMetadata(doc,n).room)} · Category: ${escapeHtml(pageMetadata(doc,n).category)}</span>
           <span class="room-page-text">${escapeHtml(pageText(doc,n).slice(0,240) || "No extractable text; inspect the page preview.")}</span>
         </button>
         <button type="button" class="full-home-toggle ${fullHomePages.has(n)?"active":""}" data-drawing-fullhome="${n}">
@@ -194,24 +265,22 @@
     renderDrawingMappingSummary();
   }
   function renderDrawingMappingSummary() {
-    const rooms = typeof getProjectRoomNames==="function" ? getProjectRoomNames() : [];
-    const docs = drawingDocs;
-    const mappedRoomCount = rooms.filter(r=>docs.some(d=>mappedPages(r,d.id).length)).length;
-    const pageCount = docs.reduce((sum,d)=>sum+mappedPages($("roomMappingSelect")?.value,d.id).length,0);
+    const rooms=typeof getProjectRoomNames==="function"?getProjectRoomNames():[];
+    const docs=docsForType("GFC");
+    const mappedRoomCount=rooms.filter(r=>docs.some(d=>mappedPages(r,d.id).length)).length;
+    const pageCount=docs.reduce((sum,d)=>sum+mappedPages($("roomMappingSelect")?.value,d.id).length,0);
     const el=$("roomMappingSummary");
-    if(el) el.textContent=`${mappedRoomCount} of ${rooms.length} rooms mapped · ${pageCount} page(s) for selected room`;
+    if(el)el.textContent=`${mappedRoomCount} of ${rooms.length} rooms mapped · ${pageCount} GFC page(s) for selected room`;
     const tags=$("roomMappedTags");
-    if(tags) tags.innerHTML=docs.map(d=>mappedPages($("roomMappingSelect")?.value,d.id).map(n=>`<span class="mapping-tag">${d.type} · ${escapeHtml(d.name)} · p.${n}</span>`).join("")).join("") || '<span class="muted-note">No pages mapped yet.</span>';
+    if(tags)tags.innerHTML=docs.map(d=>mappedPages($("roomMappingSelect")?.value,d.id).map(n=>`<span class="mapping-tag">GFC · ${escapeHtml(d.name)} · p.${n}</span>`).join("")).join("")||'<span class="muted-note">No GFC pages mapped yet.</span>';
   }
   function escapeHtml(s) { return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
   function roomDocs(type, room=currentSKU?.room) {
-    const docs = docsForType(type);
-    return docs.map(d=>{
-      if(type==="MODULAR" && d.roomName && normalize(d.roomName)===normalize(room))
-        return {doc:d,pages:Array.from({length:d.pageCount},(_,i)=>i+1)};
-      return {doc:d,pages:mappedPages(room,d.id)};
-    }).filter(x=>x.pages.length);
+    const docs=docsForType(type);
+    if(type==="MODULAR") return docs.filter(d=>normalize(d.roomName)===normalize(room))
+      .map(d=>({doc:d,pages:Array.from({length:d.pageCount},(_,i)=>i+1)}));
+    return docs.map(d=>({doc:d,pages:mappedPages(room,d.id)})).filter(x=>x.pages.length);
   }
 
   function roomIsQueueComplete(room) {
@@ -279,50 +348,37 @@
     } else {
       const c=$("pdfCanvas"); if(c){const ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);}
     }
-    renderModularValidationTiles(mod);
+    await renderModularValidationTiles(mod);
     renderDocSelectForValidation("GFC",gfc);
 
   }
   async function renderModularValidationTiles(modDocs) {
-    const host=$("modularValidationThumbnails");
-    const canvas=$("modularValidationCanvas");
-    const label=$("modularValidationPageLabel");
+    const host=$("modularValidationThumbnails"),canvas=$("modularValidationCanvas"),label=$("modularValidationPageLabel");
     if(!host||!canvas)return;
-    const entries=[];
-    modDocs.forEach(({doc,pages})=>pages.forEach(page=>entries.push({doc,page})));
-    if(!entries.length) {
-      host.innerHTML='<div class="muted-note">No Modular pages uploaded for this room.</div>';
-      label.textContent="No pages uploaded for this room";
-      canvas.width=1;canvas.height=1;
-      $("modularAnnotationCanvas")?.getContext("2d")?.clearRect(0,0,1,1);
+    const entries=[];modDocs.forEach(({doc,pages})=>pages.forEach(page=>entries.push({doc,page})));
+    if(!entries.length){
+      host.innerHTML='<div class="muted-note">No Modular docket uploaded for this room.</div>';
+      label.textContent="No pages uploaded for this room";canvas.width=1;canvas.height=1;
+      const ann=$("modularAnnotationCanvas");if(ann){ann.width=1;ann.height=1;}
       return;
     }
-    if(!entries.some(x=>x.doc.id===activeModularDocId&&x.page===activeModularPage)) {
-      activeModularDocId=entries[0].doc.id;activeModularPage=entries[0].page;
-    }
-    host.innerHTML="";
-    for(const entry of entries) {
-      const tile=document.createElement("button");
-      tile.type="button";
-      tile.className="modular-page-tile"+(entry.doc.id===activeModularDocId&&entry.page===activeModularPage?" active":"");
-      tile.innerHTML=`<span>${escapeHtml(entry.doc.name)} · Page ${entry.page}</span><canvas></canvas>`;
-      host.appendChild(tile);
-      const thumb=tile.querySelector("canvas");
-      await renderDocPage(entry.doc,entry.page,thumb,0.38);
-      tile.addEventListener("click",async()=>{
-        activeModularDocId=entry.doc.id;activeModularPage=entry.page;
-        host.querySelectorAll(".modular-page-tile").forEach(el=>el.classList.remove("active"));
-        tile.classList.add("active");
-        label.textContent=`${entry.doc.name} · Page ${entry.page} / ${entry.doc.pageCount}`;
-        await renderDocPage(entry.doc,entry.page,canvas,1.65);
-        setupAnnotationCanvas($("modularAnnotationCanvas"),entry.doc.id,entry.page);
-      });
-    }
+    if(!entries.some(x=>x.doc.id===activeModularDocId&&x.page===activeModularPage)){activeModularDocId=entries[0].doc.id;activeModularPage=entries[0].page;}
+    host.innerHTML=entries.map((entry,i)=>{
+      const meta=pageMetadata(entry.doc,entry.page);
+      return `<button type="button" class="modular-validation-page-card ${entry.doc.id===activeModularDocId&&entry.page===activeModularPage?"active":""}" data-modular-entry="${i}">
+        <b>${escapeHtml(entry.doc.name)} · Page ${entry.page}</b><span>Room: ${escapeHtml(meta.room)}</span><span>Category: ${escapeHtml(meta.category)}</span>
+      </button>`;
+    }).join("");
     const active=entries.find(x=>x.doc.id===activeModularDocId&&x.page===activeModularPage)||entries[0];
     label.textContent=`${active.doc.name} · Page ${active.page} / ${active.doc.pageCount}`;
     await renderDocPage(active.doc,active.page,canvas,1.65);
     setupAnnotationCanvas($("modularAnnotationCanvas"),active.doc.id,active.page);
-    host.querySelectorAll(".modular-page-tile").forEach((tile,i)=>tile.classList.toggle("active",entries[i].doc.id===active.doc.id&&entries[i].page===active.page));
+    host.querySelectorAll("[data-modular-entry]").forEach(btn=>btn.addEventListener("click",async()=>{
+      const entry=entries[Number(btn.dataset.modularEntry)];activeModularDocId=entry.doc.id;activeModularPage=entry.page;
+      host.querySelectorAll(".modular-validation-page-card").forEach(el=>el.classList.remove("active"));btn.classList.add("active");
+      label.textContent=`${entry.doc.name} · Page ${entry.page} / ${entry.doc.pageCount}`;
+      await renderDocPage(entry.doc,entry.page,canvas,1.65);setupAnnotationCanvas($("modularAnnotationCanvas"),entry.doc.id,entry.page);
+    }));
   }
   function renderDocSelectForValidation(type, list) {
     const id=type==="GFC"?"gfcValidationDocSelect":"modularValidationDocSelect";
@@ -436,18 +492,27 @@
     return new Promise(resolve=>c.toBlob(b=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.readAsArrayBuffer(b);},"image/png"));
   }
   async function uploadFiles(files,type,roomName="") {
-    for(const file of files) {
-      if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf"))continue;
+    const valid=[...files].filter(file=>file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf"));
+    if(!valid.length)return;
+    // Replace the previous docket set. PDFs selected together are treated as one upload batch.
+    const old=drawingDocs.filter(d=>d.type===type&&(type==="GFC"||normalize(d.roomName)===normalize(roomName)));
+    const oldIds=new Set(old.map(d=>d.id));
+    await deleteRecords("documents",d=>oldIds.has(d.id));
+    await deleteRecords("annotations",a=>a.projectId===projectKey()&&[...oldIds].some(id=>String(a.key).includes(`::${id}::`)));
+    drawingDocs=drawingDocs.filter(d=>!oldIds.has(d.id));
+    Object.keys(drawingMappings).forEach(room=>oldIds.forEach(id=>{if(drawingMappings[room])delete drawingMappings[room][id];}));
+    for(const file of valid){
       const doc=await persistDocument(file,type);
       doc.projectId=projectKey();
-      if(type==="MODULAR") doc.roomName=roomName;
+      if(type==="MODULAR")doc.roomName=roomName;
       await storeRecord("documents",doc);
     }
-    if(type==="GFC") renderDocSelectors();
+    saveMappings();
+    if(type==="GFC"){renderDocSelectors();renderDrawingMappingSummary();}
     else renderRoomModularUploadList(roomName);
     const status=type==="GFC"?$("gfcUploadStatus"):$("modularUploadStatus");
     if(status)status.textContent=type==="GFC"
-      ? `${docsForType(type).length} GFC PDF docket(s) stored for this project.`
+      ? `${valid.length} GFC PDF(s) in current docket · ${drawingDocs.filter(d=>d.type==="GFC").reduce((n,d)=>n+d.pageCount,0)} pages.`
       : `${docsForType(type).filter(d=>normalize(d.roomName)===normalize(roomName)).length} Modular PDF(s) stored for ${roomName}.`;
     await renderValidationDrawings();
   }
@@ -459,8 +524,6 @@
     if(status)status.textContent=docs.length?`${docs.length} PDF(s) · ${docs.reduce((n,d)=>n+d.pageCount,0)} pages uploaded for ${roomName}.`:"No Modular docket uploaded for this room.";
   }
   function renderDocPrevNext() {
-    $("modularPrevPageBtn")?.addEventListener("click",()=>stepModular(-1));
-    $("modularNextPageBtn")?.addEventListener("click",()=>stepModular(1));
     ["prevPageBtn","nextPageBtn"].forEach((id)=>{
       const old=$(id); if(!old)return;
       const fresh=old.cloneNode(true); old.replaceWith(fresh);
@@ -482,11 +545,25 @@
     try {
       await loadStoredState();
       $("gfcPdfInput")?.addEventListener("change",e=>uploadFiles([...e.target.files],"GFC").catch(err=>{console.error(err);alert("Could not store GFC PDFs. Check browser storage space.");}));
+      $("resetDrawingDataBtn")?.addEventListener("click",async()=>{
+        if(!confirm("Reset all GFC and Modular PDF uploads, room page mappings and drawing annotations for this project? Site photographs and BOQ data will not be deleted."))return;
+        const ids=new Set(drawingDocs.map(d=>d.id));
+        await deleteRecords("documents",d=>d.projectId===projectKey());
+        await deleteRecords("annotations",a=>a.projectId===projectKey());
+        drawingDocs=[];drawingMappings={};annotationRecords={};activeGfcDocId="";activeModularDocId="";
+        localStorage.removeItem(mappingKey());
+        renderDocSelectors();renderDrawingMappingSummary();renderRoomModularUploadList();
+        const g=$("gfcUploadStatus");if(g)g.textContent="No GFC docket uploaded.";
+        const m=$("modularUploadStatus");if(m)m.textContent="No Modular docket uploaded for this room.";
+        await renderValidationDrawings();
+        const msg=$("roomMappingSaveMsg");if(msg)msg.textContent="Drawing uploads, mappings and annotations reset for this project.";
+      });
       $("drawingSetTypeSelect")?.addEventListener("change",renderDocSelectors);
       $("drawingDocumentSelect")?.addEventListener("change",e=>{activeMappingDocId=e.target.value;renderDrawingSetRoomCards();});
       $("roomMappingSelect")?.addEventListener("change",()=>{renderDrawingSetRoomCards();renderDrawingMappingSummary();renderRoomModularUploadList();});
       $("modularPdfInput")?.addEventListener("change",e=>{
         const room=$("roomMappingSelect")?.value||"";
+        if(!room){alert("Select a room before uploading its Modular docket.");e.target.value="";return;}
         uploadFiles([...e.target.files],"MODULAR",room).catch(err=>{console.error(err);alert("Could not store Modular PDFs. Check browser storage space.");});
         e.target.value="";
       });
@@ -495,7 +572,9 @@
       $("undoAnnotationBtn")?.addEventListener("click",undoAnnotation);
       $("clearAnnotationBtn")?.addEventListener("click",clearAnnotation);
       $("exportAnnotatedPdfsBtn")?.addEventListener("click",exportAnnotatedPDFs);
-      renderDocSelectors();renderDocPrevNext();
+      renderDocSelectors();renderDocPrevNext();renderDrawingMappingSummary();renderRoomModularUploadList();
+      const gfcStatus=$("gfcUploadStatus");
+      if(gfcStatus)gfcStatus.textContent=docsForType("GFC").length?`${docsForType("GFC").length} current GFC PDF(s) · ${docsForType("GFC").reduce((n,d)=>n+d.pageCount,0)} pages.`:"No GFC docket uploaded.";
       const oldLoad=window.loadQueueItem;
       if(typeof oldLoad==="function") {
         window.loadQueueItem=async function(index){const result=await oldLoad(index);await renderValidationDrawings();return result;};

@@ -2157,3 +2157,19 @@ header h1{
   .modular-page-tile { flex:0 0 120px; width:120px; }
   .modular-validation-expanded { min-height:260px; }
 }
+
+/* Room-wise Modular docket: compact page list directly below the GFC viewer */
+.room-config-header-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
+.reset-drawing-data-btn { white-space:nowrap; font-size:12px; }
+.room-page-meta { display:block; margin:3px 0 4px; color:#0f6680; font-size:11px; font-weight:650; line-height:1.35; }
+.modular-validation-viewer { margin-top:12px; padding:12px; border:1px solid #d7dfeb; border-radius:10px; background:#fff; min-width:0; }
+.modular-validation-page-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:7px; margin:8px 0 12px; max-height:260px; overflow-y:auto; }
+.modular-validation-page-card { display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-width:0; padding:8px 10px; border:1px solid #dbe3ed; border-radius:8px; background:#fff; color:#334155; text-align:left; cursor:pointer; }
+.modular-validation-page-card b { font-size:11px; line-height:1.35; overflow-wrap:anywhere; }
+.modular-validation-page-card span { font-size:10px; line-height:1.35; color:#64748b; overflow-wrap:anywhere; }
+.modular-validation-page-card.active { border:2px solid #2563eb; background:#eff6ff; }
+.modular-validation-expanded { min-width:0; width:100%; min-height:260px; border:1px solid #dbe3ed; border-radius:8px; overflow:auto; background:#f1f5f9; }
+.modular-validation-canvas-wrap { position:relative; min-width:0; width:100%; min-height:260px; display:flex; align-items:flex-start; justify-content:center; overflow:auto; }
+#modularValidationCanvas { display:block; max-width:100%; height:auto; object-fit:contain; }
+#modularAnnotationCanvas { position:absolute; inset:0; width:100%; height:100%; }
+@media(max-width:800px) { .modular-validation-page-cards { grid-template-columns:repeat(2,minmax(0,1fr)); } .room-config-header-actions { justify-content:flex-start; } }

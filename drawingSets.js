@@ -367,6 +367,7 @@
       const c=$("pdfCanvas"); if(c){const ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);}
     }
     await renderModularValidationTiles(mod);
+    renderModularPageLinks(mod);
     // GFC docket selection is driven by the active room mapping; do not inject
     // a second file dropdown into the drawing canvas.
 
@@ -402,6 +403,30 @@
     await renderDocPage(active.doc,active.page,canvas,1.8);
     setupAnnotationCanvas($("modularAnnotationCanvas"),active.doc.id,active.page);
   }
+  function renderModularPageLinks(modDocs) {
+    const host = $("validationModularPageLinks");
+    if (!host) return;
+    const entries = getModularEntries(modDocs);
+    if (!entries.length) {
+      host.innerHTML = '<span class="muted-note">No Modular pages uploaded for this room.</span>';
+      return;
+    }
+    host.innerHTML = entries.map((entry, index) =>
+      `<button type="button" class="modular-page-link${entry.doc.id===activeModularDocId && entry.page===activeModularPage ? ' active' : ''}" data-modular-index="${index}">Page ${index + 1}</button>`
+    ).join("");
+    host.querySelectorAll("[data-modular-index]").forEach(button => {
+      button.addEventListener("click", async () => {
+        const selected = entries[Number(button.dataset.modularIndex)];
+        if (!selected) return;
+        activeModularDocId = selected.doc.id;
+        activeModularPage = selected.page;
+        await renderModularValidationTiles(roomDocs("MODULAR"));
+        $("modularValidationViewer")?.classList.add("is-open");
+        renderModularPageLinks(roomDocs("MODULAR"));
+      });
+    });
+  }
+
   function renderDocSelectForValidation(type, list) {
     const id=type==="GFC"?"gfcValidationDocSelect":"modularValidationDocSelect";
     let select=$(id);
@@ -572,6 +597,8 @@
       await loadStoredState();
       $("modularPrevPageBtn")?.addEventListener("click",()=>stepModular(-1));
       $("modularNextPageBtn")?.addEventListener("click",()=>stepModular(1));
+      document.addEventListener("keydown",event=>{if(event.key==="Escape") $("modularValidationViewer")?.classList.remove("is-open");});
+      $("closeModularExpandedBtn")?.addEventListener("click",()=>$("modularValidationViewer")?.classList.remove("is-open"));
       $("gfcPdfInput")?.addEventListener("change",e=>uploadFiles([...e.target.files],"GFC").catch(err=>{console.error(err);alert("Could not store GFC PDFs. Check browser storage space.");}));
       $("resetDrawingDataBtn")?.addEventListener("click",async()=>{
         if(!confirm("Reset all GFC and Modular PDF uploads, room page mappings and drawing annotations for this project? Site photographs and BOQ data will not be deleted."))return;

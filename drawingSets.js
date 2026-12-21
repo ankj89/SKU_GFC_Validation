@@ -191,16 +191,32 @@
     select.value = activeMappingDocId;
     renderDrawingSetRoomCards();
   }
+  // Serialize PDF.js renders per canvas. Room preview hover events and validation
+  // navigation can otherwise start overlapping render() calls on the same canvas.
+  const canvasRenderQueues = new WeakMap();
+  const canvasRenderVersions = new WeakMap();
   async function renderDocPage(doc, pageNo, canvas, scale = 1.8) {
     if (!doc || !canvas) return;
-    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(doc.bytes.slice(0)) }).promise;
-    const page = await pdf.getPage(Number(pageNo));
-    const viewport = page.getViewport({ scale });
-    const ctx = canvas.getContext("2d", { alpha: false });
-    canvas.width = Math.ceil(viewport.width); canvas.height = Math.ceil(viewport.height);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvasContext: ctx, viewport }).promise;
+    const version = (canvasRenderVersions.get(canvas) || 0) + 1;
+    canvasRenderVersions.set(canvas, version);
+    const previous = canvasRenderQueues.get(canvas) || Promise.resolve();
+    const job = previous.catch(() => {}).then(async () => {
+      // Skip queued renders that have already been superseded.
+      if (canvasRenderVersions.get(canvas) !== version) return;
+      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(doc.bytes.slice(0)) }).promise;
+      const page = await pdf.getPage(Number(pageNo));
+      if (canvasRenderVersions.get(canvas) !== version) return;
+      const viewport = page.getViewport({ scale });
+      const ctx = canvas.getContext("2d", { alpha: false });
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const task = page.render({ canvasContext: ctx, viewport });
+      await task.promise;
+    });
+    canvasRenderQueues.set(canvas, job);
+    return job;
   }
   function pageText(doc, n) { return doc?.pageIndex?.find(p=>p.page===n)?.text || ""; }
   async function renderDrawingSetRoomCards() {

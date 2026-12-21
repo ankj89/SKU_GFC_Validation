@@ -1,322 +1,218 @@
 <!DOCTYPE html>
+
 <html lang="en">
-
 <head>
-
-    <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
-
-    <title>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>
         SKU GFC Validation Tool V1.1
     </title>
-
-    <link rel="stylesheet"
-          href="style.css">
-
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
-
+<link href="style.css" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 </head>
-
 <body>
-
 <header>
-
-    <h1>
+<h1>
        SKU vs GFC Validation Tool V1
     </h1>
-
 </header>
-<nav class="workflow-nav" aria-label="Validation workflow">
-  <button type="button" class="workflow-step active" data-workflow-step="project">1 · Project Setup & BOQ</button>
-  <button type="button" class="workflow-step" data-workflow-step="boq">2 · BOQ Master</button>
-  <button type="button" class="workflow-step" data-workflow-step="room">3 · Room Configuration</button>
-  <button type="button" class="workflow-step" data-workflow-step="validation">4 · GFC Validation</button>
-  <button type="button" class="workflow-step" data-workflow-step="reports">5 · Reports</button>
+<nav aria-label="Validation workflow" class="workflow-nav">
+<button class="workflow-step active" data-workflow-step="project" type="button">1 · Project Setup &amp; BOQ</button>
+<button class="workflow-step" data-workflow-step="boq" type="button">2 · BOQ Master</button>
+<button class="workflow-step" data-workflow-step="room" type="button">3 · Room Configuration</button>
+<button class="workflow-step" data-workflow-step="validation" type="button">4 · GFC Validation</button>
+<button class="workflow-step" data-workflow-step="reports" type="button">5 · Reports</button>
 </nav>
-
 <!-- ===================================== -->
 <!-- PROJECT SETUP -->
 <!-- ===================================== -->
-
 <section class="setup-section" id="projectSetupSection">
-
-    <div class="card">
-
-        <h2>
+<div class="card">
+<h2>
             Project Setup
         </h2>
-
-        <label>
+<label>
           Enter GFC request ID to be validated
         </label>
-
-        <input
-            type="text"
-            id="gfcIdInput">
-
-  <div class="fetch-project-row">
-    <div><label for="rfvIdInput">Fetch by RFV ID (optional)</label><input id="rfvIdInput" type="text" placeholder="Enter RFV ID"></div>
-    <div><label for="orderIdInput">Or Order ID (optional)</label><input id="orderIdInput" type="text" placeholder="Enter Order ID"></div>
-    <button type="button" id="fetchProjectBtn" class="secondary-btn">Fetch project</button>
-  </div>
-
-  <h3>Upload converted RFV Excel file</h3>
-
+<input id="gfcIdInput" type="text"/>
+<div class="fetch-project-row">
+<div><label for="rfvIdInput">Fetch by RFV ID (optional)</label><input id="rfvIdInput" placeholder="Enter RFV ID" type="text"/></div>
+<div><label for="orderIdInput">Or Order ID (optional)</label><input id="orderIdInput" placeholder="Enter Order ID" type="text"/></div>
+<button class="secondary-btn" id="fetchProjectBtn" type="button">Fetch project</button>
+</div>
+<h3>Upload converted RFV Excel file</h3>
 <div style="margin-bottom:10px;">
-
-    <a
-        href="https://docs.google.com/spreadsheets/d/1Iy3SJ4UCKmGczNkNazTO_9oj26Z1oQGs8spxFbWwD-E/edit"
-        target="_blank"
-    >
+<a href="https://docs.google.com/spreadsheets/d/1Iy3SJ4UCKmGczNkNazTO_9oj26Z1oQGs8spxFbWwD-E/edit" target="_blank">
         📥 Click here to get RFV excel file
     </a>
-
 </div>
-
-<input
-    type="file"
-    id="rfvExcelInput"
-    accept=".xlsx,.xls,.csv">
-
-<hr>
-
+<input accept=".xlsx,.xls,.csv" id="rfvExcelInput" type="file"/>
+<hr/>
 <h3>OR Upload converted BOQ PDF file</h3>
 <div class="boq-pdf-metadata">
-  <div><label for="boqPidInput">PID</label><input id="boqPidInput" type="text" placeholder="Enter PID" autocomplete="off"></div>
-  <div><label for="boqRfvIdInput">RFV ID</label><input id="boqRfvIdInput" type="text" placeholder="Enter RFV ID" autocomplete="off"></div>
+<div><label for="boqPidInput">PID</label><input autocomplete="off" id="boqPidInput" placeholder="Enter PID" type="text"/></div>
+<div><label for="boqRfvIdInput">RFV ID</label><input autocomplete="off" id="boqRfvIdInput" placeholder="Enter RFV ID" type="text"/></div>
 </div>
-<input
-    type="file"
-    id="boqPdfInput"
-    accept=".pdf,application/pdf">
+<input accept=".pdf,application/pdf" id="boqPdfInput" type="file"/>
 <p class="muted-note">PID and RFV ID are required for BOQ PDF import. Parsed BOQ rows will be tagged with these identifiers and loaded into Project Master review.</p>
-
 <div class="project-reference-uploads">
-  <h3>Project reference documents</h3>
-  <div class="project-reference-grid">
-    <div class="upload-card">
-      <h3>GFC Drawing PDF</h3>
-      <input type="file" id="gfcPdfInput" accept=".pdf,application/pdf" multiple>
-      <p class="muted-note">Upload one or more GFC drawing PDFs. Each file is retained as a separate docket.</p>
-      <div id="gfcUploadStatus" class="file-status">No GFC docket uploaded.</div>
-      <p class="muted-note">Upload the complete GFC drawing set. The same PDF will be used for room-wise page mapping and GFC validation.</p>
-    </div>
-    <div class="upload-card">
-      <h3>Site Validation Report PDF</h3>
-      <input type="file" id="siteReportInput" accept=".pdf,application/pdf">
-      <p class="muted-note">Selectable PDF text is extracted page-wise and displayed against matching room names.</p>
-      <div id="siteReportStatus" class="file-status">No site report uploaded.</div>
-    </div>
-  </div>
+<h3>Project reference documents</h3>
+<div class="project-reference-grid">
+<div class="upload-card">
+<h3>GFC Drawing PDF</h3>
+<input accept=".pdf,application/pdf" id="gfcPdfInput" multiple="" type="file"/>
+<p class="muted-note">Upload one or more GFC drawing PDFs. Each file is retained as a separate docket.</p>
+<div class="file-status" id="gfcUploadStatus">No GFC docket uploaded.</div>
+<p class="muted-note">Upload the complete GFC drawing set. The same PDF will be used for room-wise page mapping and GFC validation.</p>
 </div>
-
-    <div class="workflow-continue-row">
-      <button type="button" id="continueToBoqMasterBtn" class="primary-btn">Continue to BOQ Master →</button>
-    </div>
-
-</section>
-
+<div class="upload-card">
+<h3>Site Validation Report PDF</h3>
+<input accept=".pdf,application/pdf" id="siteReportInput" type="file"/>
+<p class="muted-note">Selectable PDF text is extracted page-wise and displayed against matching room names.</p>
+<div class="file-status" id="siteReportStatus">No site report uploaded.</div>
+</div>
+</div>
+</div>
+<div class="workflow-continue-row">
+<button class="primary-btn" id="continueToBoqMasterBtn" type="button">Continue to BOQ Master →</button>
+</div>
+</div></section>
 <!-- ===================================== -->
 <!-- BOQ REVIEW -->
 <!-- ===================================== -->
-
-<section
-    id="boqReviewSection"
-    class="card hidden">
-
-    <h2>
+<section class="card hidden" id="boqReviewSection">
+<h2>
         BOQ Review (All items to be present)
     </h2>
 <div class="boq-review-layout">
-
 <div class="boq-table">
-
-    
-   <table>
-
+<table>
 <thead>
-
 <tr>
-
 <th>RFV ID</th>
-
 <th>Order ID</th>
-
 <th>PID</th>
-
 <th>Room</th>
-
 <th>Qty</th>
-    <th>Price</th>
-
+<th>Price</th>
 <th>SKU Name</th>
-
 <th>Category</th>
-
 <th>Select</th>
-
 </tr>
-
 </thead>
-
 <tbody id="boqReviewBody">
-
 </tbody>
-
 </table>
-    
-<div
-    id="importSummary"
-    class="import-summary">
+<div class="import-summary" id="importSummary">
 </div>
-
 </div>
-
-
 </div>
-
 <div class="button-row">
-
-        <button
-            id="addRowBtn">
+<button id="addRowBtn">
 
             Add Row
 
         </button>
-
-        <button
-            id="deleteRowBtn">
+<button id="deleteRowBtn">
 
             Delete Selected Row
 
         </button>
-
-        <button
-            id="saveProjectMasterBtn">
+<button id="saveProjectMasterBtn">
 
             Save Project Master
 
         </button>
-
-    </div>
-
+</div>
 </section>
-
 <!-- ===================================== -->
 <!-- ROOM CONFIGURATION + SITE REFERENCES -->
 <!-- ===================================== -->
-<section id="roomConfigSection" class="card hidden room-config-section">
-  <div class="section-heading">
-    <div><h2>Room Configuration & Site Reference</h2><p>Map each room to all relevant GFC pages. The same page can be mapped to multiple rooms.</p></div>
-    <div class="room-config-header-actions">
-      <span id="roomMappingSummary" class="mapping-summary">No rooms mapped</span>
-      <button type="button" id="resetDrawingDataBtn" class="secondary-btn reset-drawing-data-btn">Reset drawing uploads &amp; mappings</button>
-    </div>
-  </div>
-  <div class="room-config-grid">
-    <div class="room-config-main">
-      <div class="row-between"><label for="roomMappingSelect"><b>Select room</b></label><button type="button" id="suggestRoomPagesBtn" class="secondary-btn">Suggest pages</button></div>
-      <select id="roomMappingSelect" class="room-select"></select>
-      <div class="room-mapping-mode" role="group" aria-label="Room mapping workflow">
-         <button type="button" id="mapAllRoomsMode" class="secondary-btn active">Map all rooms</button>
-         <button type="button" id="oneRoomMode" class="secondary-btn">One room at a time</button>
-         <button type="button" id="nextMappingRoomBtn" class="primary-btn">Next room →</button>
-       </div>
-       <div class="drawing-set-filter">
-        <label for="drawingSetTypeSelect">Drawing set</label>
-        <select id="drawingSetTypeSelect" class="room-select">
-          <option value="GFC">GFC Dockets</option>
-        </select>
-        <label for="drawingDocumentSelect">PDF docket</label>
-        <select id="drawingDocumentSelect" class="room-select"></select>
-      </div>
-      <h3 id="roomPageMappingTitle">Upload drawing PDFs to start mapping</h3>
-        <div class="room-page-tools">
-          <input type="search" id="roomPageSearch" placeholder="Search by page number, room, category or SKU">
-          <span id="roomPageFilterCount" class="muted-note"></span>
-        </div>
-      <div id="roomPageCards" class="room-page-grid"><div class="empty-state">Upload the GFC PDF below. Page numbers and extracted text will appear here for room-wise mapping.</div></div>
-      <div class="mapped-page-summary"><b>Mapped pages for selected room</b><div id="roomMappedTags" class="mapping-tags"><span class="muted-note">No pages mapped yet.</span></div></div>
-    </div>
-    <aside class="room-config-side">
-      <div class="upload-card room-modular-upload-card">
-        <h3>Modular Docket – Selected Room</h3>
-        <label for="modularPdfInput" class="upload-button">＋ Upload Modular Docket PDF(s)</label>
-        <input type="file" id="modularPdfInput" accept=".pdf,application/pdf" multiple>
-        <p class="muted-note">Upload the modular/woodwork drawings for the selected room. Multiple PDFs are supported.</p>
-        <div id="modularUploadStatus" class="file-status">No Modular docket uploaded for this room.</div>
-        <div id="roomModularUploadList" class="room-modular-upload-list"></div>
-      </div>
-      <div class="upload-card room-site-photos-card"><h3>Site Photographs &amp; 3Ds</h3><label for="sitePhotosInput" class="upload-button">＋ Upload selected-room photographs &amp; 3Ds</label><input type="file" id="sitePhotosInput" accept="image/*" multiple><p class="muted-note">Photographs are attached to the currently selected room.</p><div id="sitePhotosGallery" class="site-photo-grid"></div></div>
-      <div id="roomMappingSaveMsg" class="file-status"></div>
-    </aside>
-  </div>
-  <div class="room-config-footer"><button type="button" id="backToProjectBtn" class="secondary-btn">← Back to Project Master</button><button type="button" id="continueToValidationBtn" class="primary-btn">Continue to GFC Validation →</button></div>
+<section class="card hidden room-config-section" id="roomConfigSection">
+<div class="section-heading">
+<div><h2>Room Configuration &amp; Site Reference</h2><p>Map each room to all relevant GFC pages. The same page can be mapped to multiple rooms.</p></div>
+<div class="room-config-header-actions">
+<span class="mapping-summary" id="roomMappingSummary">No rooms mapped</span>
+<button class="secondary-btn reset-drawing-data-btn" id="resetDrawingDataBtn" type="button">Reset drawing uploads &amp; mappings</button>
+</div>
+</div>
+<div class="room-config-grid">
+<div class="room-config-main">
+<div class="row-between"><label for="roomMappingSelect"><b>Select room</b></label><button class="secondary-btn" id="suggestRoomPagesBtn" type="button">Suggest pages</button></div>
+<select class="room-select" id="roomMappingSelect"></select>
+<div aria-label="Room mapping workflow" class="room-mapping-mode" role="group">
+<button class="secondary-btn active" id="mapAllRoomsMode" type="button">Map all rooms</button>
+<button class="secondary-btn" id="oneRoomMode" type="button">One room at a time</button>
+<button class="primary-btn" id="nextMappingRoomBtn" type="button">Next room →</button>
+</div>
+<div class="drawing-set-filter">
+<label for="drawingSetTypeSelect">Drawing set</label>
+<select class="room-select" id="drawingSetTypeSelect">
+<option value="GFC">GFC Dockets</option>
+</select>
+<label for="drawingDocumentSelect">PDF docket</label>
+<select class="room-select" id="drawingDocumentSelect"></select>
+</div>
+<h3 id="roomPageMappingTitle">Upload drawing PDFs to start mapping</h3>
+<div class="room-page-tools">
+<input id="roomPageSearch" placeholder="Search by page number, room, category or SKU" type="search"/>
+<span class="muted-note" id="roomPageFilterCount"></span>
+</div>
+<div class="room-page-grid" id="roomPageCards"><div class="empty-state">Upload the GFC PDF below. Page numbers and extracted text will appear here for room-wise mapping.</div></div>
+<div class="mapped-page-summary"><b>Mapped pages for selected room</b><div class="mapping-tags" id="roomMappedTags"><span class="muted-note">No pages mapped yet.</span></div></div>
+</div>
+<aside class="room-config-side">
+<div class="upload-card room-modular-upload-card">
+<h3>Modular Docket – Selected Room</h3>
+<label class="upload-button" for="modularPdfInput">＋ Upload Modular Docket PDF(s)</label>
+<input accept=".pdf,application/pdf" id="modularPdfInput" multiple="" type="file"/>
+<p class="muted-note">Upload the modular/woodwork drawings for the selected room. Multiple PDFs are supported.</p>
+<div class="file-status" id="modularUploadStatus">No Modular docket uploaded for this room.</div>
+<div class="room-modular-upload-list" id="roomModularUploadList"></div>
+</div>
+<div class="upload-card room-site-photos-card"><h3>Site Photographs &amp; 3Ds</h3><label class="upload-button" for="sitePhotosInput">＋ Upload selected-room photographs &amp; 3Ds</label><input accept="image/*" id="sitePhotosInput" multiple="" type="file"/><p class="muted-note">Photographs are attached to the currently selected room.</p><div class="site-photo-grid" id="sitePhotosGallery"></div></div>
+<div class="file-status" id="roomMappingSaveMsg"></div>
+</aside>
+</div>
+<div class="room-config-footer"><button class="secondary-btn" id="backToProjectBtn" type="button">← Back to Project Master</button><button class="primary-btn" id="continueToValidationBtn" type="button">Continue to GFC Validation →</button></div>
 </section>
-
 <!-- ===================================== -->
 <!-- VALIDATION SCREEN -->
 <!-- ===================================== -->
-
-<section id="validationSection" class="hidden">
-
+<section class="hidden" id="validationSection">
 <div class="workspace">
-
-    <aside class="validation-room-sidebar">
-      <h3>Project Master</h3>
-      <div class="validation-project-id" id="validationProjectId"></div>
-      <h4>Rooms from BOQ</h4>
-      <div id="validationRoomList" class="validation-room-list"></div>
-    </aside>
-
-    <!-- ================= PDF ================= -->
-
-    <div class="validation-main-layout">
-            <div class="sku-navigation">
-
-    <button type="button" id="projectMasterToggleBtn" class="project-master-toggle" aria-expanded="true" title="Collapse Project Master">☰ Project Master</button>
-
-    <button id="prevSkuBtn">
+<aside class="validation-room-sidebar">
+<h3>Project Master</h3>
+<div class="validation-project-id" id="validationProjectId"></div>
+<h4>Rooms from BOQ</h4>
+<div class="validation-room-list" id="validationRoomList"></div>
+</aside>
+<!-- ================= PDF ================= -->
+<div class="validation-main-layout">
+<div class="sku-navigation">
+<button aria-expanded="true" class="project-master-toggle" id="projectMasterToggleBtn" title="Collapse Project Master" type="button">☰ Project Master</button>
+<button id="prevSkuBtn">
         ◀
     </button>
-
-    <div id="skuNavigator">
-
-        <div id="navRoom"></div>
-
-        <div id="navSku"></div>
-
-        <div id="navProgress"></div>
-
-    </div>
-
-    <button id="nextSkuBtn">
+<div id="skuNavigator">
+<div id="navRoom"></div>
+<div id="navSku"></div>
+<div id="navProgress"></div>
+</div>
+<button id="nextSkuBtn">
         ▶
     </button>
-
+</div><div class="validation-workspace-columns"><div class="validation-workspace-column validation-workspace-left"><section class="gfc-drawing-section">
+<div class="viewer-toolbar">
+<button id="prevPageBtn">Previous</button>
+<div>
+<button id="zoomOutBtn">−</button>
+<button id="zoomResetBtn">100%</button>
+<button id="zoomInBtn">+</button>
 </div>
-      <div class="drawing-viewers-row">
-        <section class="gfc-drawing-section">
-                  <div class="viewer-toolbar">
-
-            <button id="prevPageBtn">Previous</button>
-
-            <div>
-
-                <button id="zoomOutBtn">−</button>
-
-                <button id="zoomResetBtn">100%</button>
-
-                <button id="zoomInBtn">+</button>
-
-            </div>
-
-            <span>
+<span>
 
                 Page
 
@@ -325,341 +221,211 @@
                 /
 
                 <span id="totalPages">0</span>
-
-            </span>
-
-            <button id="nextPageBtn">Next</button>
-            <button type="button" id="openDrawingFocusBtn" class="focus-drawing-btn">Expand drawing</button>
-
-        </div>
-
-
-                  <div class="pdf-body">
-
-    <div id="thumbnailPanel" class="thumbnail-panel thumbnail-source-only" aria-hidden="true"></div>
-
-    <div class="pdf-scroll-container drawing-canvas-wrap" id="gfcDrawingCanvasWrap">
-        <canvas id="pdfCanvas"></canvas>
-        <canvas id="gfcAnnotationCanvas" class="drawing-annotation-layer"></canvas>
-    </div>
-
+</span>
+<button id="nextPageBtn">Next</button>
+<button class="focus-drawing-btn" id="openDrawingFocusBtn" type="button">Expand drawing</button>
 </div>
-        </section>
-                <section class="modular-validation-viewer">
-          <div class="drawing-viewer-heading">
-            <h3>Modular Docket – <span id="modularValidationPageLabel">No pages uploaded for this room</span></h3>
-            <div class="modular-page-navigation">
-              <button type="button" id="modularPrevPageBtn" class="secondary-btn">Previous</button>
-              <span id="modularPageCounter">Page 0 / 0</span>
-              <button type="button" id="modularNextPageBtn" class="secondary-btn">Next</button>
-            </div>
-          </div>
-          <div id="modularValidationThumbnails" class="hidden"></div>
-          <div class="modular-validation-expanded">
-            <div class="modular-validation-canvas-wrap">
-              <canvas id="modularValidationCanvas"></canvas>
-              <canvas id="modularAnnotationCanvas" class="drawing-annotation-layer"></canvas>
-            </div>
-          </div>
-        </section>
-      </div>
-              <section class="drawing-annotation-toolbar" aria-label="Drawing annotation tools">
-          <b>Drawing annotations</b>
-          <select id="annotationTargetSelect" aria-label="Annotation drawing">
-            <option value="GFC">GFC drawing</option>
-            <option value="MODULAR">Modular docket</option>
-          </select>
-          <select id="annotationToolSelect" aria-label="Annotation tool">
-            <option value="pen">Freehand</option>
-            <option value="arrow">Arrow</option>
-            <option value="rectangle">Rectangle</option>
-            <option value="text">Text note</option>
-          </select>
-          <input type="color" id="annotationColorInput" value="#e11d48" aria-label="Annotation colour">
-          <button type="button" id="undoAnnotationBtn" class="secondary-btn">Undo</button>
-          <button type="button" id="clearAnnotationBtn" class="secondary-btn">Clear page markups</button>
-          <button type="button" id="exportAnnotatedPdfsBtn" class="primary-btn">Export annotated drawing PDFs</button>
-          <span id="annotationStatus" class="muted-note">Markups are saved automatically with this project.</span>
-        </section>
-              <section class="validation-site-reference">
-          <h3>Site reference – <span id="siteReferenceRoomName">—</span></h3>
-          <div class="site-reference-block"><h4>Site report insights</h4><div id="validationSiteReportInsights"><span class="muted-note">No site report uploaded.</span></div></div>
-          <div class="site-reference-block"><h4>Site photographs</h4><div id="validationSitePhotos" class="site-photo-grid"></div></div>
-        </section>
-      <div class="validation-panels-row">
-                <div class="validation-details-row">
-<section class="sku-validation-card" id="skuValidationPanel">
-  <div class="sku-validation-heading">
-    <div class="sku-validation-title-group"><h2>SKU Validation</h2><span class="sku-validation-state">Pending</span></div>
-    <button type="button" id="toggleSkuValidationDetails" class="secondary-btn sku-collapse-toggle" aria-expanded="true">Collapse</button>
-  </div>
-  <div id="skuValidationBody">
-    <div class="sku-validation-content">
-    <div class="current-summary">
-      <div class="summary-room visually-hidden" id="currentRoom"></div>
-      <div class="summary-sku visually-hidden" id="currentSKU"></div>
-      <div class="summary-info">Qty : <span id="currentQty"></span></div>
-      <div id="currentDescription" class="summary-description"></div>
-      <span id="currentPrice" class="visually-hidden"></span>
-    </div>
-    <div class="sku-validation-inputs">
-  <p class="sku-validation-subtitle">Record drawing evidence and compare the GFC provision with the BOQ requirement.</p>
-  <div class="validation-top">
-
-    <!-- LEFT : DRAWING STATUS -->
-
-    <div class="drawing-status-panel">
-
-        <label>Drawing Status</label>
-
-        <div class="drawing-status">
-
-            <label>
-
-                <input
-                    type="radio"
-                    name="drawingStatus"
-                    value="FOUND">
+<div class="pdf-body">
+<div aria-hidden="true" class="thumbnail-panel thumbnail-source-only" id="thumbnailPanel"></div>
+<div class="pdf-scroll-container drawing-canvas-wrap" id="gfcDrawingCanvasWrap">
+<canvas id="pdfCanvas"></canvas>
+<canvas class="drawing-annotation-layer" id="gfcAnnotationCanvas"></canvas>
+</div>
+</div>
+</section><section class="validation-site-reference">
+<h3>Site reference – <span id="siteReferenceRoomName">—</span></h3>
+<div class="site-reference-block"><h4>Site report insights</h4><div id="validationSiteReportInsights"><span class="muted-note">No site report uploaded.</span></div></div>
+<div class="site-reference-block"><h4>Site photographs</h4><div class="site-photo-grid" id="validationSitePhotos"></div></div>
+</section><section class="sku-validation-card" id="skuValidationPanel">
+<div class="sku-validation-heading">
+<div class="sku-validation-title-group"><h2>SKU Validation</h2><span class="sku-validation-state">Pending</span></div>
+<button aria-expanded="true" class="secondary-btn sku-collapse-toggle" id="toggleSkuValidationDetails" type="button">Collapse</button>
+</div>
+<div id="skuValidationBody">
+<div class="sku-validation-content">
+<div class="current-summary">
+<div class="summary-room visually-hidden" id="currentRoom"></div>
+<div class="summary-sku visually-hidden" id="currentSKU"></div>
+<div class="summary-info">Qty : <span id="currentQty"></span></div>
+<div class="summary-description" id="currentDescription"></div>
+<span class="visually-hidden" id="currentPrice"></span>
+</div>
+<div class="sku-validation-inputs">
+<p class="sku-validation-subtitle">Record drawing evidence and compare the GFC provision with the BOQ requirement.</p>
+<div class="validation-top">
+<!-- LEFT : DRAWING STATUS -->
+<div class="drawing-status-panel">
+<label>Drawing Status</label>
+<div class="drawing-status">
+<label>
+<input name="drawingStatus" type="radio" value="FOUND"/>
 
                 Found
 
             </label>
-
-            <label>
-
-                <input
-                    type="radio"
-                    name="drawingStatus"
-                    value="NOT_FOUND">
+<label>
+<input name="drawingStatus" type="radio" value="NOT_FOUND"/>
 
                 Not Found
 
             </label>
-
-        </div>
-
-    </div>
-
-    <!-- RIGHT -->
-
-    <div id="foundSection" class="hidden">
-
-        <div class="drawing-info-grid">
-
-           <div>
-    <label>Drawing Page</label>
-
-    <input
-        id="drawingPage"
-        type="number">
-
-    <div
-        id="predictionMessage"
-        class="prediction-message">
-    </div>
 </div>
-
-            <div>
-
-                <label>Elevation Number</label>
-
-                <input
-                    id="elevationNo"
-                    type="text">
-
-            </div>
-
-            <div>
-
-                <label>Visible Qty in GFC</label>
-
-                <input
-                    id="gfcQty"
-                    type="number">
-
-            </div>
-
-            <div>
-
-                <label>Qty Validation</label>
-
-                <input
-                    id="qtyValidation"
-                    readonly>
-
-            </div>
-
-        </div>
-
-    </div>
-
 </div>
-
+<!-- RIGHT -->
+<div class="hidden" id="foundSection">
+<div class="drawing-info-grid">
+<div>
+<label>Drawing Page</label>
+<input id="drawingPage" type="number"/>
+<div class="prediction-message" id="predictionMessage">
+</div>
+</div>
+<div>
+<label>Elevation Number</label>
+<input id="elevationNo" type="text"/>
+</div>
+<div>
+<label>Visible Qty in GFC</label>
+<input id="gfcQty" type="number"/>
+</div>
+<div>
+<label>Qty Validation</label>
+<input id="qtyValidation" readonly=""/>
+</div>
+</div>
+</div>
+</div>
 <!-- ========================================= -->
 <!-- NOT FOUND PANEL -->
 <!-- ========================================= -->
-
-<div
-    id="notFoundSection"
-    class="hidden">
-
-    <label>Expected Elevation</label>
-
-    <input id="missingElevation">
-
-    <label>Action Required</label>
-
-    <textarea
-        id="missingRemarks"
-        rows="6"></textarea>
-
+<div class="hidden" id="notFoundSection">
+<label>Expected Elevation</label>
+<input id="missingElevation"/>
+<label>Action Required</label>
+<textarea id="missingRemarks" rows="6"></textarea>
 </div>
-    </div><!-- /.sku-validation-inputs -->
-    </div><!-- /.sku-validation-content -->
-  </div><!-- /#skuValidationBody -->
-</section>
-        
-        </div><!-- /.validation-details-row -->
-                <div class="category-panel">
-
-            <h2>Category Validation</h2>
-
-            <input
-                id="categorySearch"
-                type="search"
-                list="categoryOptions"
-                autocomplete="off"
-                placeholder="Search or select category…"
-                aria-label="Search or select one category">
-            <datalist id="categoryOptions"></datalist>
-            <select id="categoryDropdown" aria-hidden="true" tabindex="-1" style="display:none"></select>
-            <div id="selectedCategoryContainer" class="visually-hidden"></div>
-
-            <div id="checklistContainer"></div>
-
-            <textarea
-                id="overallRemarks"
-                placeholder="Overall Remarks">
+</div><!-- /.sku-validation-inputs -->
+</div><!-- /.sku-validation-content -->
+</div><!-- /#skuValidationBody -->
+</section></div><div class="validation-workspace-column validation-workspace-right"><section class="modular-validation-viewer">
+<div class="drawing-viewer-heading">
+<h3>Modular Docket – <span id="modularValidationPageLabel">No pages uploaded for this room</span></h3>
+<div class="modular-page-navigation">
+<button class="secondary-btn" id="modularPrevPageBtn" type="button">Previous</button>
+<span id="modularPageCounter">Page 0 / 0</span>
+<button class="secondary-btn" id="modularNextPageBtn" type="button">Next</button>
+</div>
+</div>
+<div class="hidden" id="modularValidationThumbnails"></div>
+<div class="modular-validation-expanded">
+<div class="modular-validation-canvas-wrap">
+<canvas id="modularValidationCanvas"></canvas>
+<canvas class="drawing-annotation-layer" id="modularAnnotationCanvas"></canvas>
+</div>
+</div>
+</section><section aria-label="Drawing annotation tools" class="drawing-annotation-toolbar">
+<b>Drawing annotations</b>
+<select aria-label="Annotation drawing" id="annotationTargetSelect">
+<option value="GFC">GFC drawing</option>
+<option value="MODULAR">Modular docket</option>
+</select>
+<select aria-label="Annotation tool" id="annotationToolSelect">
+<option value="pen">Freehand</option>
+<option value="arrow">Arrow</option>
+<option value="rectangle">Rectangle</option>
+<option value="text">Text note</option>
+</select>
+<input aria-label="Annotation colour" id="annotationColorInput" type="color" value="#e11d48"/>
+<button class="secondary-btn" id="undoAnnotationBtn" type="button">Undo</button>
+<button class="secondary-btn" id="clearAnnotationBtn" type="button">Clear page markups</button>
+<button class="primary-btn" id="exportAnnotatedPdfsBtn" type="button">Export annotated drawing PDFs</button>
+<span class="muted-note" id="annotationStatus">Markups are saved automatically with this project.</span>
+</section><div class="category-panel">
+<h2>Category Validation</h2>
+<input aria-label="Search or select one category" autocomplete="off" id="categorySearch" list="categoryOptions" placeholder="Search or select category…" type="search"/>
+<datalist id="categoryOptions"></datalist>
+<select aria-hidden="true" id="categoryDropdown" style="display:none" tabindex="-1"></select>
+<div class="visually-hidden" id="selectedCategoryContainer"></div>
+<div id="checklistContainer"></div>
+<textarea id="overallRemarks" placeholder="Overall Remarks">
 
             </textarea>
+<button id="saveValidationBtn">
 
-            <button id="saveValidationBtn">
-
-                Save & Next SKU
+                Save &amp; Next SKU
 
             </button>
-
-        </div>
-
+</div></div></div>
 
 
-      </div>
-              <section id="roomCompletionSummary" class="room-completion-summary hidden">
-          <div class="room-completion-heading">
-            <div><h2 id="roomCompletionTitle">Room Validation Summary</h2><p>Outstanding drawing and checklist items for this room.</p></div>
-            <button type="button" id="editRoomValidationBtn" class="primary-btn">Edit Room Validation</button>
-          </div>
-          <div id="roomCompletionSummaryContent"></div>
-        </section>
-    </div>
 
+
+<section class="room-completion-summary hidden" id="roomCompletionSummary">
+<div class="room-completion-heading">
+<div><h2 id="roomCompletionTitle">Room Validation Summary</h2><p>Outstanding drawing and checklist items for this room.</p></div>
+<button class="primary-btn" id="editRoomValidationBtn" type="button">Edit Room Validation</button>
 </div>
-
+<div id="roomCompletionSummaryContent"></div>
 </section>
-
+</div>
+</div>
+</section>
 <!-- ===================================== -->
 <!-- REPORTS -->
 <!-- ===================================== -->
-
-<section
-    id="reportsSection"
-    class="report-section hidden">
-
-    <h2>
+<section class="report-section hidden" id="reportsSection">
+<h2>
         Reports
     </h2>
-
-    <button
-        id="generateReportBtn">
+<button id="generateReportBtn">
 
         Generate Reports
 
     </button>
-
-    <button
-        id="exportExcelBtn">
+<button id="exportExcelBtn">
 
         Export Excel
 
     </button>
-
-    <div
-        id="reportContainer">
-
-    </div>
-
+<div id="reportContainer">
+</div>
 </section>
-
-<div id="gfcPageModal" class="site-photo-modal hidden" role="dialog" aria-modal="true" aria-labelledby="gfcPageModalTitle">
-  <div class="site-photo-modal-inner gfc-page-modal-inner">
-    <div class="site-photo-modal-header"><b id="gfcPageModalTitle">GFC drawing page</b><button type="button" id="closeGfcPageModal">Close ✕</button></div>
-    <div class="gfc-page-modal-body"><canvas id="gfcPageModalCanvas"></canvas></div>
-  </div>
+<div aria-labelledby="gfcPageModalTitle" aria-modal="true" class="site-photo-modal hidden" id="gfcPageModal" role="dialog">
+<div class="site-photo-modal-inner gfc-page-modal-inner">
+<div class="site-photo-modal-header"><b id="gfcPageModalTitle">GFC drawing page</b><button id="closeGfcPageModal" type="button">Close ✕</button></div>
+<div class="gfc-page-modal-body"><canvas id="gfcPageModalCanvas"></canvas></div>
 </div>
-
-<div id="sitePhotoModal" class="site-photo-modal hidden">
-  <div class="site-photo-modal-inner">
-    <div class="site-photo-modal-header"><b id="sitePhotoModalTitle">Site photograph</b><button type="button" id="closeSitePhotoModal">Close ✕</button></div>
-    <div class="site-photo-modal-body"><img id="sitePhotoModalImage" alt="Site photograph"></div>
-  </div>
 </div>
-
+<div class="site-photo-modal hidden" id="sitePhotoModal">
+<div class="site-photo-modal-inner">
+<div class="site-photo-modal-header"><b id="sitePhotoModalTitle">Site photograph</b><button id="closeSitePhotoModal" type="button">Close ✕</button></div>
+<div class="site-photo-modal-body"><img alt="Site photograph" id="sitePhotoModalImage"/></div>
+</div>
+</div>
 <script src="checklistConfig.js"></script>
 <script src="categoryMapping.js"></script>
 <script src="boqPdfImporter.js"></script>
 <script src="projectFetcher.js"></script>
 <script src="projectMasterBuilder.js"></script>
-
 <script src="checklistEngine.js"></script>
-
 <script src="validationStore.js"></script>
-
 <script src="drawingKnowledge.js"></script>
-
 <script src="gfcPageIndexer.js"></script>
-
 <script src="gfcPageLookup.js"></script>
-
 <script src="pdfViewer.js"></script>
-
 <script src="reportGenerator.js"></script>
-
 <script src="excelExport.js"></script>
-
 <script src="app.js"></script>
 <script src="roomSiteIntegration.js"></script>
 <script src="drawingSets.js"></script>
-
-<div id="jumpModal" class="jump-modal hidden">
-
-    <div class="jump-box">
-
-        <input
-            id="jumpSearch"
-            type="text"
-            placeholder="Search SKU or Room">
-
-        <div id="jumpList"></div>
-
-        <button id="closeJumpBtn">
+<div class="jump-modal hidden" id="jumpModal">
+<div class="jump-box">
+<input id="jumpSearch" placeholder="Search SKU or Room" type="text"/>
+<div id="jumpList"></div>
+<button id="closeJumpBtn">
             Close
         </button>
-
-    </div>
-
 </div>
-
-    
+</div>
 </body>
-
 </html>

@@ -3161,3 +3161,155 @@ header h1{
   #validationSection .validation-site-reference,
   #validationSection .drawing-annotation-toolbar { width: 100% !important; min-width: 0 !important; }
 }
+
+/* V24: two-column paired workspaces. Site references sit between GFC and SKU;
+   annotation controls sit between Modular and Category Validation. */
+#validationSection > .workspace {
+  height: calc(100vh - 145px) !important;
+  min-height: 620px !important;
+  overflow: hidden !important;
+}
+#validationSection .validation-main-layout {
+  display: grid !important;
+  grid-template-columns: minmax(0,1fr) !important;
+  grid-template-rows: 52px minmax(0,1fr) auto !important;
+  grid-template-areas: "sku" "paired" "summary" !important;
+  gap: 7px !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+#validationSection .sku-navigation { grid-area: sku !important; }
+#validationSection .validation-workspace-columns {
+  grid-area: paired !important;
+  display: grid !important;
+  grid-template-columns: minmax(0,1.05fr) minmax(0,.95fr) !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+#validationSection .validation-workspace-column {
+  display: grid !important;
+  grid-template-rows: minmax(0,1fr) auto minmax(230px,.78fr) !important;
+  gap: 7px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+#validationSection .validation-workspace-left {
+  padding-right: 5px !important;
+  border-right: 2px solid #7893ad !important;
+}
+#validationSection .validation-workspace-right { padding-left: 2px !important; }
+#validationSection .gfc-drawing-section,
+#validationSection .modular-validation-viewer {
+  display: flex !important;
+  flex-direction: column !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  border: 1px solid #d8e1ec !important;
+  border-radius: 9px !important;
+}
+#validationSection .gfc-drawing-section .viewer-toolbar,
+#validationSection .modular-validation-viewer .drawing-viewer-heading {
+  flex: 0 0 auto !important;
+  min-height: 38px !important;
+}
+#validationSection .gfc-drawing-section .pdf-body,
+#validationSection .gfc-drawing-section .drawing-canvas-wrap,
+#validationSection .modular-validation-expanded,
+#validationSection .modular-validation-canvas-wrap {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: auto !important;
+  overflow: auto !important;
+}
+#validationSection .validation-site-reference,
+#validationSection .drawing-annotation-toolbar {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 54px !important;
+  max-height: 100px !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex-wrap: nowrap !important;
+  gap: 9px !important;
+  padding: 7px 10px !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  border: 1px solid #d8e1ec !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+  box-sizing: border-box !important;
+}
+#validationSection .validation-site-reference > h3,
+#validationSection .validation-site-reference .site-reference-block h4 {
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  margin: 0 4px 0 0 !important;
+}
+#validationSection .validation-site-reference .site-reference-block {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+  width: auto !important;
+  flex: 0 0 auto !important;
+}
+#validationSection #validationSiteReportInsights { white-space: nowrap !important; font-size: 11px !important; }
+#validationSection #validationSitePhotos {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 6px !important;
+  width: auto !important;
+  max-width: 42vw !important;
+  overflow-x: auto !important;
+}
+#validationSection #validationSitePhotos > * { flex: 0 0 auto !important; max-width: 94px !important; }
+#validationSection #validationSitePhotos img,
+#validationSection #validationSitePhotos canvas { width: 76px !important; height: 48px !important; object-fit: cover !important; }
+#validationSection .drawing-annotation-toolbar b { flex: 0 0 auto !important; white-space: nowrap !important; font-size: 11px !important; }
+#validationSection .drawing-annotation-toolbar select,
+#validationSection .drawing-annotation-toolbar button,
+#validationSection .drawing-annotation-toolbar input[type=color] {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 58px !important;
+  min-height: 32px !important;
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+}
+#validationSection .drawing-annotation-toolbar input[type=color] { width: 38px !important; min-width:38px !important; height:32px !important; padding:2px !important; }
+#validationSection .drawing-annotation-toolbar .muted-note { display:none !important; }
+#validationSection .sku-validation-card,
+#validationSection .category-panel {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  overflow: auto !important;
+  box-sizing: border-box !important;
+}
+#validationSection .category-panel { display:flex !important; flex-direction:column !important; }
+#validationSection #checklistContainer { flex:1 1 auto !important; min-height:0 !important; overflow:auto !important; }
+@media (max-width: 1050px) {
+  #validationSection > .workspace { height:auto !important; overflow:visible !important; }
+  #validationSection .validation-main-layout { height:auto !important; overflow:visible !important; grid-template-rows:52px auto auto !important; }
+  #validationSection .validation-workspace-columns { grid-template-columns:1fr !important; height:auto !important; overflow:visible !important; }
+  #validationSection .validation-workspace-column { height:auto !important; grid-template-rows:minmax(380px,55vh) auto minmax(320px,auto) !important; overflow:visible !important; }
+  #validationSection .validation-workspace-left { border-right:0 !important; padding-right:0 !important; }
+  #validationSection .validation-workspace-right { padding-left:0 !important; }
+  #validationSection .validation-site-reference,
+  #validationSection .drawing-annotation-toolbar { flex-wrap:wrap !important; max-height:160px !important; }
+}

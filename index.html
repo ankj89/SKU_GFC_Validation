@@ -223,7 +223,7 @@
                 <span id="totalPages">0</span>
 </span>
 <button id="nextPageBtn">Next</button>
-<button class="focus-drawing-btn" id="openDrawingFocusBtn" type="button">Expand drawing</button>
+
 </div>
 <div class="pdf-body">
 <div aria-hidden="true" class="thumbnail-panel thumbnail-source-only" id="thumbnailPanel"></div>
@@ -240,7 +240,7 @@
 </section><section class="modular-validation-viewer" id="modularValidationViewer">
 <div class="drawing-viewer-heading">
 <h3>Modular Docket – <span id="modularValidationPageLabel">No pages uploaded for this room</span></h3>
-<button class="secondary-btn modular-viewer-close" id="closeModularExpandedBtn" type="button">Close</button>
+<div class="modular-overlay-actions"><button class="secondary-btn" id="viewModularSideBySideBtn" type="button">View side by side</button><button class="secondary-btn modular-viewer-close" id="closeModularExpandedBtn" type="button">Close</button></div>
 <div class="modular-page-navigation">
 <button class="secondary-btn" id="modularPrevPageBtn" type="button">Previous</button>
 <span id="modularPageCounter">Page 0 / 0</span>
@@ -249,6 +249,7 @@
 </div>
 <div class="hidden" id="modularValidationThumbnails"></div>
 <div class="modular-validation-expanded">
+<div class="modular-side-by-side-gfc" id="modularSideBySideGfc"><h4>GFC Drawing</h4><img id="modularSideBySideGfcImage" alt="Current GFC drawing page"/></div>
 <div class="modular-validation-canvas-wrap">
 <canvas id="modularValidationCanvas"></canvas>
 <canvas class="drawing-annotation-layer" id="modularAnnotationCanvas"></canvas>

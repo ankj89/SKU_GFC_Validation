@@ -3747,3 +3747,42 @@ header h1{
   #validationSection .validation-site-reference { gap:6px !important; }
   #validationSection .modular-page-links { max-width:190px !important; }
 }
+
+
+/* V29: usable, draggable and resizable Modular page viewer; stable SKU field layout. */
+#validationSection #openDrawingFocusBtn { display:none !important; }
+#validationSection #modularValidationViewer {
+  display:none !important; position:fixed !important; z-index:10050 !important;
+  left:25vw !important; top:20vh !important; right:auto !important; bottom:auto !important;
+  width:50vw !important; height:58vh !important; min-width:420px !important; min-height:300px !important;
+  max-width:90vw !important; max-height:85vh !important; resize:both !important;
+  background:#fff !important; border:2px solid #7893ad !important; border-radius:12px !important;
+  box-shadow:0 18px 60px rgba(15,23,42,.38) !important; padding:10px !important; overflow:hidden !important;
+}
+#validationSection #modularValidationViewer.is-open { display:flex !important; flex-direction:column !important; }
+#validationSection #modularValidationViewer .drawing-viewer-heading { flex:0 0 auto !important; display:flex !important; align-items:center !important; gap:10px !important; cursor:move !important; user-select:none !important; }
+#validationSection #modularValidationViewer .modular-overlay-actions { margin-left:auto !important; display:flex !important; gap:6px !important; }
+#validationSection #modularValidationViewer .modular-validation-expanded { flex:1 1 auto !important; min-height:0 !important; display:flex !important; overflow:auto !important; }
+#validationSection #modularValidationViewer .modular-validation-canvas-wrap { flex:1 1 auto !important; min-height:0 !important; }
+#validationSection #modularSideBySideGfc { display:none; flex:1 1 50%; min-width:0; overflow:auto; border:1px solid #dbe3ed; border-radius:7px; padding:5px; }
+#validationSection #modularSideBySideGfc h4 { margin:2px 0 6px; font-size:12px; color:#334155; }
+#validationSection #modularSideBySideGfc img { display:block; width:100%; height:auto; object-fit:contain; }
+#validationSection #modularValidationViewer.side-by-side .modular-validation-expanded { display:grid !important; grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important; gap:8px !important; }
+#validationSection #modularValidationViewer.side-by-side #modularSideBySideGfc { display:block !important; }
+#validationSection #modularValidationViewer.side-by-side .modular-validation-canvas-wrap { min-width:0 !important; }
+#validationSection #modularValidationViewer .modular-validation-canvas-wrap canvas { max-width:100%; height:auto; }
+/* Put the description in the broad left column and the Found/Not Found controls above the evidence fields. */
+#validationSection #skuValidationPanel .sku-validation-content { display:grid !important; grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) !important; gap:10px !important; align-items:stretch !important; }
+#validationSection #skuValidationPanel .current-summary { grid-column:1; grid-row:1; max-height:none !important; height:100% !important; overflow:auto !important; }
+#validationSection #skuValidationPanel .sku-validation-inputs { grid-column:2; grid-row:1; min-width:0 !important; }
+#validationSection #skuValidationPanel .validation-top { display:flex !important; flex-direction:column !important; gap:8px !important; }
+#validationSection #skuValidationPanel .drawing-status-panel { order:0 !important; }
+#validationSection #skuValidationPanel #foundSection,
+#validationSection #skuValidationPanel #notFoundSection { order:1 !important; width:100% !important; }
+#validationSection #skuValidationPanel .drawing-status { margin:5px 0 8px !important; gap:18px !important; }
+#validationSection #skuValidationPanel .drawing-info-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+@media(max-width:900px){
+ #validationSection #modularValidationViewer { left:5vw !important; top:12vh !important; width:90vw !important; height:65vh !important; }
+ #validationSection #skuValidationPanel .sku-validation-content { grid-template-columns:minmax(0,1fr) !important; }
+ #validationSection #skuValidationPanel .current-summary,#validationSection #skuValidationPanel .sku-validation-inputs { grid-column:1; }
+}

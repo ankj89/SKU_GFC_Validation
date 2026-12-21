@@ -361,8 +361,14 @@
       const pages=gfcPick.pages; if(!pages.includes(activeGfcPage)) activeGfcPage=pages[0];
       await renderDocPage(gfcPick.doc,activeGfcPage,$("pdfCanvas"),1.8);
       const pageLabel=$("currentPage"); if(pageLabel) pageLabel.textContent=`${activeGfcPage}`;
+      if (typeof currentPageNumber !== "undefined") currentPageNumber = Number(activeGfcPage);
       const total=$("totalPages"); if(total) total.textContent=`${pages.length} mapped`;
       const ann=$("gfcAnnotationCanvas"); setupAnnotationCanvas(ann,gfcPick.doc.id,activeGfcPage);
+      const mapped=mappedPages(currentSKU?.room,gfcPick.doc.id);
+      const idx=mapped.indexOf(Number(activeGfcPage));
+      const prev=$("prevPageBtn"),next=$("nextPageBtn");
+      if(prev)prev.disabled=idx<=0;
+      if(next)next.disabled=idx<0||idx>=mapped.length-1;
     } else {
       const c=$("pdfCanvas"); if(c){const ctx=c.getContext("2d");ctx.clearRect(0,0,c.width,c.height);}
     }
@@ -421,6 +427,8 @@
         activeModularDocId = selected.doc.id;
         activeModularPage = selected.page;
         await renderModularValidationTiles(roomDocs("MODULAR"));
+        const gfcCanvas=$("pdfCanvas"),gfcImage=$("modularSideBySideGfcImage");
+        if(gfcCanvas&&gfcImage){try{gfcImage.src=gfcCanvas.toDataURL("image/png");}catch(_){gfcImage.removeAttribute("src");}}
         $("modularValidationViewer")?.classList.add("is-open");
         renderModularPageLinks(roomDocs("MODULAR"));
       });
@@ -577,10 +585,19 @@
       fresh.addEventListener("click",()=>stepGfc(id==="prevPageBtn"?-1:1));
     });
   }
-  function stepGfc(dir) {
+  async function stepGfc(dir) {
     const d=drawingDocs.find(x=>x.id===activeGfcDocId);if(!d)return;
-    const pages=mappedPages(currentSKU?.room,d.id),i=pages.indexOf(activeGfcPage);
-    activeGfcPage=pages[i+dir]||activeGfcPage;renderValidationDrawings();
+    const pages=mappedPages(currentSKU?.room,d.id);
+    if(!pages.length)return;
+    let i=pages.indexOf(Number(activeGfcPage));
+    if(i<0)i=dir<0?pages.length: -1;
+    const target=pages[i+dir];
+    if(!target)return;
+    activeGfcPage=target;
+    await renderValidationDrawings();
+    const prev=$("prevPageBtn"),next=$("nextPageBtn");
+    if(prev)prev.disabled=pages.indexOf(activeGfcPage)<=0;
+    if(next)next.disabled=pages.indexOf(activeGfcPage)>=pages.length-1;
   }
   async function stepModular(dir) {
     const entries=getModularEntries(roomDocs("MODULAR"));
@@ -599,6 +616,27 @@
       $("modularNextPageBtn")?.addEventListener("click",()=>stepModular(1));
       document.addEventListener("keydown",event=>{if(event.key==="Escape") $("modularValidationViewer")?.classList.remove("is-open");});
       $("closeModularExpandedBtn")?.addEventListener("click",()=>$("modularValidationViewer")?.classList.remove("is-open"));
+      $("viewModularSideBySideBtn")?.addEventListener("click",()=>{
+        const viewer=$("modularValidationViewer");
+        if(!viewer)return;
+        viewer.classList.toggle("side-by-side");
+        const btn=$("viewModularSideBySideBtn");
+        if(btn)btn.textContent=viewer.classList.contains("side-by-side")?"Single page view":"View side by side";
+        const gfcCanvas=$("pdfCanvas"),gfcImage=$("modularSideBySideGfcImage");
+        if(gfcCanvas&&gfcImage){try{gfcImage.src=gfcCanvas.toDataURL("image/png");}catch(_){}}
+      });
+      const viewer=$("modularValidationViewer"),handle=viewer?.querySelector(".drawing-viewer-heading");
+      if(viewer&&handle){
+        handle.addEventListener("pointerdown",event=>{
+          if(event.target.closest("button"))return;
+          const rect=viewer.getBoundingClientRect(),sx=event.clientX,sy=event.clientY;
+          const ox=rect.left,oy=rect.top;
+          handle.setPointerCapture(event.pointerId);
+          const move=e=>{viewer.style.setProperty("left",Math.max(0,Math.min(innerWidth-180,ox+e.clientX-sx))+"px","important");viewer.style.setProperty("top",Math.max(0,Math.min(innerHeight-100,oy+e.clientY-sy))+"px","important");};
+          const up=()=>{handle.removeEventListener("pointermove",move);handle.removeEventListener("pointerup",up);};
+          handle.addEventListener("pointermove",move);handle.addEventListener("pointerup",up,{once:true});
+        });
+      }
       $("gfcPdfInput")?.addEventListener("change",e=>uploadFiles([...e.target.files],"GFC").catch(err=>{console.error(err);alert("Could not store GFC PDFs. Check browser storage space.");}));
       $("resetDrawingDataBtn")?.addEventListener("click",async()=>{
         if(!confirm("Reset all GFC and Modular PDF uploads, room page mappings and drawing annotations for this project? Site photographs and BOQ data will not be deleted."))return;

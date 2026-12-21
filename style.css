@@ -3111,3 +3111,53 @@ header h1{
   #validationSection .validation-panels-row .sku-validation-card,
   #validationSection .validation-panels-row .category-panel { min-height:340px !important; height:auto !important; }
 }
+
+/* V23: narrow full-height side rails to maximise the central drawing workspace.
+   Site references and annotation controls continue alongside both drawing and validation rows. */
+#validationSection .validation-main-layout {
+  grid-template-columns: 88px minmax(0, 1fr) 76px !important;
+  grid-template-rows: 52px minmax(420px, 1.85fr) minmax(240px, 0.85fr) !important;
+  grid-template-areas: "sku sku sku" "site drawings annotate" "site panels annotate" !important;
+  column-gap: 6px !important;
+  row-gap: 7px !important;
+}
+#validationSection .validation-site-reference {
+  width: 88px !important;
+  min-width: 88px !important;
+  padding: 8px 5px !important;
+  gap: 7px !important;
+}
+#validationSection .validation-site-reference > h3,
+#validationSection .validation-site-reference .site-reference-block h4 {
+  font-size: 10px !important;
+  line-height: 1.2 !important;
+}
+#validationSection #validationSitePhotos img,
+#validationSection #validationSitePhotos canvas {
+  height: 62px !important;
+}
+#validationSection .drawing-annotation-toolbar {
+  width: 76px !important;
+  min-width: 76px !important;
+  padding: 8px 4px !important;
+  gap: 6px !important;
+}
+#validationSection .drawing-annotation-toolbar b { font-size: 10px !important; }
+#validationSection .drawing-annotation-toolbar select,
+#validationSection .drawing-annotation-toolbar button,
+#validationSection .drawing-annotation-toolbar input[type="color"] {
+  min-height: 30px !important;
+  padding: 3px 2px !important;
+  font-size: 9px !important;
+}
+#validationSection .drawing-annotation-toolbar input[type="color"] { height: 30px !important; }
+#validationSection .drawing-viewers-row { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) !important; }
+@media (max-width: 1000px) {
+  #validationSection .validation-main-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: 52px minmax(440px, auto) auto auto minmax(330px, auto) !important;
+    grid-template-areas: "sku" "drawings" "site" "annotate" "panels" !important;
+  }
+  #validationSection .validation-site-reference,
+  #validationSection .drawing-annotation-toolbar { width: 100% !important; min-width: 0 !important; }
+}

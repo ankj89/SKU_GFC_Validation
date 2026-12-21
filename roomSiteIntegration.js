@@ -200,7 +200,7 @@ function renderRoomPageCards() {
     if (count) count.textContent = search ? `${filtered.length} of ${pages.length} pages` : `${pages.length} pages`;
     container.innerHTML = `
       <table class="gfc-page-mapping-table">
-        <thead><tr><th>GFC Page</th><th>Room name (extracted)</th><th>Category name (extracted)</th><th>Map to ${escapeRoomHtml(room || "room")}</th></tr></thead>
+        <thead><tr><th>Page No.</th><th>Room</th><th>Category</th><th>Map</th></tr></thead>
         <tbody>${filtered.map(page => {
             const pageNo = Number(page.page);
             const selected = mapped.has(pageNo);
@@ -210,7 +210,7 @@ function renderRoomPageCards() {
               <td><button type="button" class="gfc-page-open-link" data-open-gfc-page="${pageNo}">Page ${pageNo} ↗</button></td>
               <td>${escapeRoomHtml(roomName)}</td>
               <td>${escapeRoomHtml(page.identified.category)}</td>
-              <td><label class="gfc-map-checkbox"><input type="checkbox" data-map-gfc-page="${pageNo}" ${selected ? "checked" : ""}> Map</label></td>
+              <td><label class="gfc-map-checkbox"><input type="checkbox" data-map-gfc-page="${pageNo}" ${selected ? "checked" : ""}> Yes</label></td>
             </tr>`;
         }).join("") || '<tr><td colspan="4">No pages match this search.</td></tr>'}</tbody>
       </table>`;
@@ -237,65 +237,74 @@ function renderRoomPageCards() {
 function getConciseDrawingIdentification(pageOrText) {
     const page = typeof pageOrText === "object" && pageOrText ? pageOrText : {text:String(pageOrText || ""), textItems:[]};
     const raw = String(page.text || "").replace(/\s+/g, " ").trim();
-    if (!raw) return { room: "Room not identified", category: "Category not identified" };
-
-    // Use PDF text positions to reconstruct visual reading order before matching.
     const items = (page.textItems || []).filter(item => String(item.text || "").trim());
     const lines = [];
-    items.sort((a,b) => Number(b.y || 0) - Number(a.y || 0) || Number(a.x || 0) - Number(b.x || 0)).forEach(item => {
+    [...items].sort((a,b) => Number(b.y || 0)-Number(a.y || 0) || Number(a.x || 0)-Number(b.x || 0)).forEach(item => {
         const y = Number(item.y || 0);
-        let line = lines.find(entry => Math.abs(entry.y - y) <= 3.5);
+        let line = lines.find(entry => Math.abs(entry.y-y) <= 4.5);
         if (!line) { line = {y, items:[]}; lines.push(line); }
         line.items.push(item);
     });
-    const visualLines = lines.sort((a,b) => b.y-a.y).map(line => line.items.sort((a,b)=>a.x-b.x).map(item=>item.text).join(" ").replace(/\s+/g," ").trim());
-    const searchable = [raw, ...visualLines].join(" | ");
+    const visualLines = lines.sort((a,b)=>b.y-a.y).map(line => line.items.sort((a,b)=>a.x-b.x).map(item=>item.text).join(" ").replace(/\s+/g," ").trim());
+    const searchable = [raw, ...visualLines].filter(Boolean).join(" | ");
     const normalized = normalizeRoomMapName(searchable);
-    const roomNames = getProjectRoomNames().filter(name => name !== "FULL HOME");
+    const roomNames = getProjectRoomNames().filter(name => normalizeRoomMapName(name) !== "full home");
+
     const aliases = [
-        ["Living", /\b(living\s*(room)?|lounge)\b/i],
-        ["Dining", /\b(dining\s*(room)?|dining area)\b/i],
+        ["Bedroom-1", /\b(master\s*bed(room)?|bed\s*room\s*1|bedroom\s*0?1|bed\s*1|br\s*1)\b/i],
+        ["Bedroom-2", /\b(bed\s*room\s*2|bedroom\s*0?2|bed\s*2|br\s*2)\b/i],
+        ["Bedroom-3", /\b(bed\s*room\s*3|bedroom\s*0?3|bed\s*3|br\s*3)\b/i],
+        ["Common Bath", /\b(common\s*bath(room)?|common\s*toilet|guest\s*toilet)\b/i],
+        ["BR2 Bath", /\b(br\s*2\s*bath|bedroom\s*2\s*bath|bed\s*2\s*bath)\b/i],
+        ["Living", /\b(living(\s*(room|&\s*dining))?|lounge)\b/i],
+        ["Dining", /\b(dining(\s*room)?|dining\s*area)\b/i],
         ["Kitchen", /\b(kitchen|pantry)\b/i],
         ["Passage", /\b(passage|corridor|lobby)\b/i],
-        ["Foyer", /\b(foyer|entrance lobby)\b/i],
-        ["Common Bath", /\b(common\s*bath(room)?|common\s*toilet)\b/i],
-        ["BR2 Bath", /\b(br\s*2\s*bath|bedroom\s*2\s*bath|bathroom\s*2)\b/i],
+        ["Foyer", /\b(foyer|entrance\s*lobby)\b/i],
         ["Balcony", /\b(balcony|deck)\b/i],
-        ["Utility", /\b(utility|wash area)\b/i]
+        ["Utility", /\b(utility|wash\s*area)\b/i]
     ];
     let room = roomNames.find(name => {
         const key = normalizeRoomMapName(name);
-        return key && (` ${normalized} `).includes(` ${key} `);
+        return key.length > 2 && (` ${normalized} `).includes(` ${key} `);
     });
     if (!room) {
-        for (const [name, pattern] of aliases) if (pattern.test(searchable)) { room = name; break; }
+        for (const [name, pattern] of aliases) {
+            if (pattern.test(searchable)) {
+                room = roomNames.find(candidate => normalizeRoomMapName(candidate) === normalizeRoomMapName(name)) || name;
+                break;
+            }
+        }
     }
-    if (!room) {
-        const bed = searchable.match(/\b(?:master\s*bedroom|bed\s*room|bedroom|bed)\s*[-#:]?\s*0?(\d+)\b/i);
-        if (bed) room = `Bedroom-${Number(bed[1])}`;
-        else if (/\bmaster\s*bedroom\b/i.test(searchable)) room = "Bedroom-1";
-    }
-
-    const categoryRules = [
-        ["False Ceiling", /\b(false\s*ceiling|pop\s*ceiling|gypsum\s*ceiling|ceiling\s*bulkhead|ceiling\s*groove)\b/i],
-        ["Electrical", /\b(electrical|switch\s*board|switch\s*point|light\s*point|power\s*point|socket|wiring|conduit|db\s*box)\b/i],
-        ["Lighting", /\b(lighting|downlight|spotlight|track\s*light|profile\s*light|cove\s*light|chandelier)\b/i],
-        ["Plumbing", /\b(plumbing|water\s*supply|drainage|cp\s*fitting|sanitary|basin|faucet|shower|wc\b|toilet\s*fixture)\b/i],
-        ["Flooring", /\b(flooring|floor\s*tile|vitrified|marble|granite\s*floor|skirting|wooden\s*floor)\b/i],
-        ["Carpentry", /\b(carpentry|wardrobe|shutter|plywood|mdf|hdh(mr|w)|drawer|loft|cabinet|kitchen\s*unit|modular\s*kitchen)\b/i],
-        ["Painting", /\b(painting|emulsion|texture\s*paint|putty|primer|polish|wall\s*paint)\b/i],
-        ["Civil", /\b(civil|demolition|brick\s*wall|block\s*wall|plaster|punning|masonry|wall\s*niche|waterproofing|granite\s*platform)\b/i],
-        ["Glass & Mirror", /\b(mirror|glass\s*partition|toughened\s*glass|glass\s*door)\b/i],
-        ["HVAC", /\b(ac\s*provision|air\s*condition|hvac|vrv|vrf|split\s*ac)\b/i]
+    const rules = [
+        ["False Ceiling", [/\bfalse\s*ceiling\b/i, /\bgypsum\s*ceiling\b/i, /\bpop\s*ceiling\b/i, /\bceiling\s*(?:plan|layout|bulkhead|groove|section)\b/i, /\brcp\b/i]],
+        ["Flooring", [/\bfloor(?:ing)?\s*(?:plan|layout|tile|finish|pattern|level)\b/i, /\binstallation\s+of\s+floor\s*tile\b/i, /\bvitrified\b/i, /\bskirting\b/i, /\bmarble\s+floor\b/i, /\bgranite\s+floor\b/i]],
+        ["Electrical", [/\belectrical\s*(?:plan|layout|drawing|points?)\b/i, /\bswitch\s*board\b/i, /\bpower\s*point\b/i, /\bsocket\b/i, /\bconduit\b/i, /\bwiring\b/i, /\bdb\s*box\b/i, /\blight(?:ing)?\s*points?\b/i]],
+        ["Lighting", [/\blighting\s*(?:plan|layout|drawing)\b/i, /\bdownlights?\b/i, /\bspotlights?\b/i, /\btrack\s*lights?\b/i, /\bprofile\s*lights?\b/i, /\bcove\s*lights?\b/i, /\bchandelier\b/i]],
+        ["Plumbing", [/\bplumbing\s*(?:plan|layout|drawing)\b/i, /\bwater\s*supply\b/i, /\bdrainage\b/i, /\bsanitary\b/i, /\bfaucet\b/i, /\bshower\b/i, /\bwash\s*basin\b/i, /\bwc\b/i]],
+        ["Carpentry", [/\bcarpentry\s*(?:plan|layout|drawing)\b/i, /\bwardrobe\b/i, /\bshutter\b/i, /\bplywood\b/i, /\bmdf\b/i, /\bhdhmr\b/i, /\bdrawer\b/i, /\bloft\b/i, /\bcabinet\b/i, /\bmodular\s*kitchen\b/i]],
+        ["Painting", [/\bpainting\s*(?:plan|schedule|scope|work)?\b/i, /\bemulsion\b/i, /\btexture\s*paint\b/i, /\bputty\b/i, /\bprimer\b/i, /\bwall\s*paint\b/i]],
+        ["Civil", [/\bcivil\s*(?:plan|layout|drawing|work)?\b/i, /\bdemolition\b/i, /\bbrick\s*wall\b/i, /\bblock\s*wall\b/i, /\bplaster(?:ing)?\b/i, /\bpunning\b/i, /\bmasonry\b/i, /\bwall\s*niche\b/i, /\bwaterproofing\b/i, /\bgranite\s*platform\b/i]],
+        ["Glass & Mirror", [/\bmirror\s*(?:panel|cladding|work)?\b/i, /\bglass\s*partition\b/i, /\btoughened\s*glass\b/i, /\bglass\s*door\b/i]],
+        ["HVAC", [/\bac\s*provision\b/i, /\bair\s*condition(?:er|ing)?\b/i, /\bhvac\b/i, /\bvrv\b/i, /\bvrf\b/i, /\bsplit\s*ac\b/i]]
     ];
-    const explicitCategory = searchable.match(/\b(?:category|trade|discipline)\s*[:\-]\s*(civil|electrical|plumbing|painting|carpentry|false\s*ceiling|flooring|lighting|hvac)\b/i);
-    let category = explicitCategory ? explicitCategory[1].replace(/\s+/g," ") : "";
-    if (category) category = category.replace(/\b\w/g, c => c.toUpperCase());
+    const explicit = searchable.match(/\b(?:category|trade|discipline|drawing\s*type)\s*[:\-]\s*(false\s*ceiling|flooring|electrical|lighting|plumbing|carpentry|painting|civil|glass\s*&\s*mirror|hvac)\b/i);
+    let category = explicit ? rules.find(([name]) => normalizeRoomMapName(name) === normalizeRoomMapName(explicit[1]))?.[0] || "" : "";
     if (!category) {
-        const scored = categoryRules.map(([name, pattern]) => ({name, hits:(searchable.match(new RegExp(pattern.source, "gi")) || []).length})).filter(x=>x.hits>0).sort((a,b)=>b.hits-a.hits);
-        category = scored[0]?.name || "Category not identified";
+        const scored = rules.map(([name, patterns]) => {
+            let score = 0;
+            patterns.forEach((pattern, index) => {
+                const matches = searchable.match(new RegExp(pattern.source, "gi")) || [];
+                score += matches.length * (index === 0 ? 5 : index < 3 ? 3 : 1);
+            });
+            visualLines.forEach(line => {
+                if (/\b(drg\.?\s*title|drawing\s*title|drawing\s*name|title)\b/i.test(line) && patterns.some(pattern => pattern.test(line))) score += 5;
+            });
+            return {name, score};
+        }).sort((a,b)=>b.score-a.score);
+        if (scored[0]?.score > 0 && scored[0].score > (scored[1]?.score || 0)) category = scored[0].name;
     }
-    return {room: room || "Room not identified", category};
+    return {room: room || "Room not identified", category: category || "Category not identified"};
 }
 
 let gfcPageModalRenderQueue = Promise.resolve();
@@ -663,10 +672,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     document.getElementById("suggestRoomPagesBtn")?.addEventListener("click", suggestRoomPages);
     document.getElementById("roomPageSearch")?.addEventListener("input", renderRoomPageCards);
-    document.getElementById("mapAllRoomsMode")?.addEventListener("click", () => setRoomMappingMode("all"));
-    document.getElementById("oneRoomMode")?.addEventListener("click", () => setRoomMappingMode("single"));
-    document.getElementById("nextMappingRoomBtn")?.addEventListener("click", moveToNextMappingRoom);
-    setRoomMappingMode("all");
+    // Page-to-room mapping is handled directly by the page table checkboxes.
+
     document.getElementById("continueToValidationBtn")?.addEventListener("click", continueToGFCValidation);
     document.getElementById("backToProjectBtn")?.addEventListener("click", () => {
         document.getElementById("roomConfigSection")?.classList.add("hidden");

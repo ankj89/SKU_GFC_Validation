@@ -3786,3 +3786,34 @@ header h1{
  #validationSection #skuValidationPanel .sku-validation-content { grid-template-columns:minmax(0,1fr) !important; }
  #validationSection #skuValidationPanel .current-summary,#validationSection #skuValidationPanel .sku-validation-inputs { grid-column:1; }
 }
+
+
+/* Room configuration: compact, scrollable page-to-room mapping table */
+#roomPageCards.room-page-grid {
+  display: block !important;
+  max-height: min(66vh, 760px) !important;
+  overflow: auto !important;
+  padding: 0 !important;
+  border: 1px solid #dce4ee !important;
+  border-radius: 10px !important;
+  background: #fff !important;
+}
+#roomPageCards .gfc-page-mapping-table {
+  width: 100% !important;
+  min-width: 680px !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+  table-layout: fixed !important;
+}
+#roomPageCards .gfc-page-mapping-table th {
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 3 !important;
+}
+#roomPageCards .gfc-page-mapping-table th:nth-child(1) { width: 110px !important; }
+#roomPageCards .gfc-page-mapping-table th:nth-child(2) { width: 30% !important; }
+#roomPageCards .gfc-page-mapping-table th:nth-child(3) { width: 38% !important; }
+#roomPageCards .gfc-page-mapping-table th:nth-child(4) { width: 100px !important; }
+#roomPageCards .gfc-map-checkbox { display:flex; align-items:center; justify-content:center; gap:7px; white-space:nowrap; }
+#roomPageCards .gfc-page-open-link { font-size:13px !important; }
+.room-mapping-mode { display:none !important; }

@@ -646,9 +646,11 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("continueToValidationBtn")?.addEventListener("click", continueToGFCValidation);
     document.getElementById("backToProjectBtn")?.addEventListener("click", () => {
         document.getElementById("roomConfigSection")?.classList.add("hidden");
-        document.getElementById("projectSetupSection")?.classList.remove("hidden");
+        document.getElementById("projectSetupSection")?.classList.add("hidden");
         document.getElementById("boqReviewSection")?.classList.remove("hidden");
-        setWorkflowStep("project");
+        document.getElementById("validationSection")?.classList.add("hidden");
+        document.getElementById("reportsSection")?.classList.add("hidden");
+        setWorkflowStep("boq");
     });
     document.getElementById("siteReportInput")?.addEventListener("change", event => {
         handleSiteReportUpload(event.target.files[0]);
@@ -702,51 +704,64 @@ if (typeof window.loadQueueItem === "function") {
 }
 
 
-// Workflow navigation: retain the original Project Setup and BOQ review
-// as the first stage, then expose the new room setup, validation and reports.
+// Workflow navigation: Project Setup -> BOQ Master -> Room Configuration -> GFC Validation -> Reports.
 document.addEventListener("DOMContentLoaded", () => {
+    const hideWorkflowSections = () => {
+        ["projectSetupSection", "boqReviewSection", "roomConfigSection", "validationSection", "reportsSection"].forEach(id => {
+            document.getElementById(id)?.classList.add("hidden");
+        });
+    };
+
+    const showBoqMaster = () => {
+        hideWorkflowSections();
+        document.getElementById("boqReviewSection")?.classList.remove("hidden");
+        setWorkflowStep("boq");
+    };
+
+    document.getElementById("continueToBoqMasterBtn")?.addEventListener("click", showBoqMaster);
+
     document.querySelector('[data-workflow-step="project"]')?.addEventListener("click", () => {
+        hideWorkflowSections();
         document.getElementById("projectSetupSection")?.classList.remove("hidden");
-        document.getElementById("boqReviewSection")?.classList.toggle(
-            "hidden",
-            !document.querySelector("#boqReviewBody tr")
-        );
-        document.getElementById("roomConfigSection")?.classList.add("hidden");
-        document.getElementById("validationSection")?.classList.add("hidden");
-        document.getElementById("reportsSection")?.classList.add("hidden");
         setWorkflowStep("project");
     });
+
+    document.querySelector('[data-workflow-step="boq"]')?.addEventListener("click", () => {
+        const hasRows = !!document.querySelector("#boqReviewBody tr");
+        if (!hasRows && !projectMaster) {
+            alert("Complete Project Setup and upload or fetch the BOQ before opening BOQ Master.");
+            return;
+        }
+        showBoqMaster();
+    });
+
     document.querySelector('[data-workflow-step="room"]')?.addEventListener("click", () => {
-        if (!projectMaster) {
-            alert("Save the Project Master first.");
+        if (!projectMaster?.validationQueue?.length) {
+            alert("Save the BOQ Master first.");
             return;
         }
         showRoomConfiguration();
     });
+
     document.querySelector('[data-workflow-step="validation"]')?.addEventListener("click", () => {
         if (!projectMaster?.validationQueue?.length || !hasPDFLoaded()) {
-            alert("Complete Project Master, room configuration and GFC PDF upload first.");
+            alert("Complete BOQ Master, room configuration and GFC PDF upload first.");
             return;
         }
-        document.getElementById("projectSetupSection")?.classList.add("hidden");
-        document.getElementById("boqReviewSection")?.classList.add("hidden");
-        document.getElementById("roomConfigSection")?.classList.add("hidden");
+        hideWorkflowSections();
         document.getElementById("validationSection")?.classList.remove("hidden");
-        document.getElementById("reportsSection")?.classList.add("hidden");
         setWorkflowStep("validation");
         if (typeof initializeValidationQueue === "function") initializeValidationQueue();
         renderSiteReferenceForCurrentRoom();
         renderValidationRoomSidebar();
     });
+
     document.querySelector('[data-workflow-step="reports"]')?.addEventListener("click", () => {
         if (!projectMaster) {
-            alert("Save the Project Master before opening reports.");
+            alert("Save the BOQ Master before opening reports.");
             return;
         }
-        document.getElementById("projectSetupSection")?.classList.add("hidden");
-        document.getElementById("boqReviewSection")?.classList.add("hidden");
-        document.getElementById("roomConfigSection")?.classList.add("hidden");
-        document.getElementById("validationSection")?.classList.add("hidden");
+        hideWorkflowSections();
         document.getElementById("reportsSection")?.classList.remove("hidden");
         setWorkflowStep("reports");
         if (typeof generateReports === "function") generateReports();

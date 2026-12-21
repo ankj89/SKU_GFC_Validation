@@ -182,118 +182,142 @@ function renderRoomPageCards() {
     const title = document.getElementById("roomPageMappingTitle");
     if (!container) return;
     const room = getSelectedMappingRoom();
-    if (title) title.textContent = room ? `Select GFC pages for ${room}` : "Upload the GFC drawing PDF to start mapping";
+    if (title) title.textContent = room ? `GFC page mapping for ${room}` : "Upload drawing PDFs to start mapping";
     if (!isGFCPageIndexReady()) {
-        container.innerHTML = '<div class="empty-state">Upload the GFC PDF below. Page numbers and page text will appear here for room-wise mapping.</div>';
+        container.innerHTML = '<div class="empty-state">Upload the GFC PDF below. Extracted page details will appear here.</div>';
         renderRoomMappingSummary();
         return;
     }
     const pages = getGFCPageIndex();
     const mapped = new Set(getMappedPagesForRoom(room));
     const search = (document.getElementById("roomPageSearch")?.value || "").trim().toLowerCase();
-    const filtered = pages.filter(page => {
-        const identified = getConciseDrawingIdentification(page.text || "");
-        const haystack = `page ${page.page} ${page.text || ""} ${identified.room} ${identified.categorySku}`.toLowerCase();
+    const rows = pages.map(page => ({...page, identified: getConciseDrawingIdentification(page)}));
+    const filtered = rows.filter(page => {
+        const haystack = `page ${page.page} ${page.text || ""} ${page.identified.room} ${page.identified.category}`.toLowerCase();
         return !search || haystack.includes(search);
     });
     const count = document.getElementById("roomPageFilterCount");
     if (count) count.textContent = search ? `${filtered.length} of ${pages.length} pages` : `${pages.length} pages`;
-    container.innerHTML = filtered.map(page => {
-        const pageNo = Number(page.page);
-        const selected = mapped.has(pageNo);
-        const fullHome = isFullHomePage(pageNo);
-        const identified = getConciseDrawingIdentification(page.text || "");
-        const roomLabel = fullHome ? "Full-home drawing" :
-            (identified.room === "Room not identified" ? "Room not identified · possible full-home" : identified.room);
-        return `<article class="room-page-card-wrap">
-          <button type="button" class="room-page-card ${selected ? "selected" : ""} ${fullHome ? "full-home" : ""}" data-room-page="${pageNo}" aria-pressed="${selected}">
-            <span class="room-page-top"><b>Page ${pageNo}</b><span>${selected ? "Mapped" : "＋ Map page"}</span></span>
-            <span class="room-page-thumb" data-thumb-page="${pageNo}"></span>
-            <span class="room-page-text"><b>Room:</b> ${escapeRoomHtml(roomLabel)}<br><b>Category / SKU:</b> ${escapeRoomHtml(identified.categorySku)}</span>
-          </button>
-          <button type="button" class="full-home-toggle ${fullHome ? "active" : ""}" data-full-home-page="${pageNo}" aria-pressed="${fullHome}">
-            ${fullHome ? "✓ Full-home · mapped to all rooms" : "＋ Mark as full-home drawing"}
-          </button>
-        </article>`;
-    }).join("") || '<div class="empty-state">No pages match this search. Try a page number, room name, category or SKU keyword.</div>';
+    container.innerHTML = `
+      <table class="gfc-page-mapping-table">
+        <thead><tr><th>GFC Page</th><th>Room name (extracted)</th><th>Category name (extracted)</th><th>Map to ${escapeRoomHtml(room || "room")}</th></tr></thead>
+        <tbody>${filtered.map(page => {
+            const pageNo = Number(page.page);
+            const selected = mapped.has(pageNo);
+            const fullHome = isFullHomePage(pageNo);
+            const roomName = fullHome ? "Full-home drawing" : page.identified.room;
+            return `<tr class="${selected ? "mapped" : ""}">
+              <td><button type="button" class="gfc-page-open-link" data-open-gfc-page="${pageNo}">Page ${pageNo} ↗</button></td>
+              <td>${escapeRoomHtml(roomName)}</td>
+              <td>${escapeRoomHtml(page.identified.category)}</td>
+              <td><label class="gfc-map-checkbox"><input type="checkbox" data-map-gfc-page="${pageNo}" ${selected ? "checked" : ""}> Map</label></td>
+            </tr>`;
+        }).join("") || '<tr><td colspan="4">No pages match this search.</td></tr>'}</tbody>
+      </table>`;
 
-    container.querySelectorAll("[data-thumb-page]").forEach(slot => {
-        const source = document.querySelector(`.thumbnail[data-page="${slot.dataset.thumbPage}"] canvas`);
-        if (source) {
-            const clone = document.createElement("canvas");
-            clone.width = source.width;
-            clone.height = source.height;
-            clone.getContext("2d").drawImage(source, 0, 0);
-            slot.appendChild(clone);
-        }
-    });
-
-    // Persistent high-resolution preview in the right-side preview panel.
-    const previewCanvas = document.getElementById("roomPagePreviewCanvas");
-    const previewTitle = document.getElementById("roomPagePreviewTitle");
-    const previewEmpty = document.getElementById("roomPagePreviewEmpty");
-    let previewRequest = 0;
-    const showPreview = async card => {
-        const pageNo = Number(card.dataset.roomPage);
-        const requestId = ++previewRequest;
-        if (previewTitle) previewTitle.textContent = `GFC · Page ${pageNo}`;
-        if (previewEmpty) previewEmpty.hidden = true;
-        if (!previewCanvas) return;
-        try {
-            if (typeof renderGFCPagePreview === "function") {
-                await renderGFCPagePreview(pageNo, previewCanvas);
-                if (requestId !== previewRequest) return;
-            }
-        } catch (error) {
-            console.warn("High-resolution page preview unavailable", error);
-            if (previewEmpty) { previewEmpty.hidden = false; previewEmpty.textContent = "Preview unavailable for this page."; }
-        }
-    };
-    container.querySelectorAll("[data-room-page]").forEach(card => {
-        card.addEventListener("mouseenter", () => showPreview(card));
-        card.addEventListener("focus", () => showPreview(card));
-    });
-
-    container.querySelectorAll("[data-room-page]").forEach(button => {
-        button.addEventListener("click", () => {
-            const page = Number(button.dataset.roomPage);
+    container.querySelectorAll("[data-map-gfc-page]").forEach(input => {
+        input.addEventListener("change", () => {
+            const page = Number(input.dataset.mapGfcPage);
             const roomKey = normalizeRoomMapName(room);
             if (!roomPageMappings[roomKey]) roomPageMappings[roomKey] = [];
             const current = new Set(roomPageMappings[roomKey].map(Number));
-            if (current.has(page)) current.delete(page); else current.add(page);
+            if (input.checked) current.add(page); else current.delete(page);
             roomPageMappings[roomKey] = [...current].sort((a,b) => a-b);
             saveRoomMappings();
             renderRoomPageCards();
             renderRoomMappingSummary();
         });
     });
-    container.querySelectorAll("[data-full-home-page]").forEach(button => {
-        button.addEventListener("click", () => {
-            const page = Number(button.dataset.fullHomePage);
-            setFullHomePage(page, !isFullHomePage(page));
-            renderRoomPageCards();
-            renderRoomMappingSummary();
-        });
+    container.querySelectorAll("[data-open-gfc-page]").forEach(button => {
+        button.addEventListener("click", () => openGFCPageModal(Number(button.dataset.openGfcPage)));
     });
     renderRoomMappingSummary();
 }
 
-function getConciseDrawingIdentification(rawText) {
-    const text = String(rawText || "").replace(/\s+/g, " ").trim();
-    if (!text) return { room: "Room not identified", categorySku: "Category / SKU not identified" };
-    const normalizedText = normalizeRoomMapName(text);
-    const roomNames = getProjectRoomNames();
-    let room = roomNames.find(name => normalizedText.includes(normalizeRoomMapName(name)));
+function getConciseDrawingIdentification(pageOrText) {
+    const page = typeof pageOrText === "object" && pageOrText ? pageOrText : {text:String(pageOrText || ""), textItems:[]};
+    const raw = String(page.text || "").replace(/\s+/g, " ").trim();
+    if (!raw) return { room: "Room not identified", category: "Category not identified" };
+
+    // Use PDF text positions to reconstruct visual reading order before matching.
+    const items = (page.textItems || []).filter(item => String(item.text || "").trim());
+    const lines = [];
+    items.sort((a,b) => Number(b.y || 0) - Number(a.y || 0) || Number(a.x || 0) - Number(b.x || 0)).forEach(item => {
+        const y = Number(item.y || 0);
+        let line = lines.find(entry => Math.abs(entry.y - y) <= 3.5);
+        if (!line) { line = {y, items:[]}; lines.push(line); }
+        line.items.push(item);
+    });
+    const visualLines = lines.sort((a,b) => b.y-a.y).map(line => line.items.sort((a,b)=>a.x-b.x).map(item=>item.text).join(" ").replace(/\s+/g," ").trim());
+    const searchable = [raw, ...visualLines].join(" | ");
+    const normalized = normalizeRoomMapName(searchable);
+    const roomNames = getProjectRoomNames().filter(name => name !== "FULL HOME");
+    const aliases = [
+        ["Living", /\b(living\s*(room)?|lounge)\b/i],
+        ["Dining", /\b(dining\s*(room)?|dining area)\b/i],
+        ["Kitchen", /\b(kitchen|pantry)\b/i],
+        ["Passage", /\b(passage|corridor|lobby)\b/i],
+        ["Foyer", /\b(foyer|entrance lobby)\b/i],
+        ["Common Bath", /\b(common\s*bath(room)?|common\s*toilet)\b/i],
+        ["BR2 Bath", /\b(br\s*2\s*bath|bedroom\s*2\s*bath|bathroom\s*2)\b/i],
+        ["Balcony", /\b(balcony|deck)\b/i],
+        ["Utility", /\b(utility|wash area)\b/i]
+    ];
+    let room = roomNames.find(name => {
+        const key = normalizeRoomMapName(name);
+        return key && (` ${normalized} `).includes(` ${key} `);
+    });
     if (!room) {
-        const bed = normalizedText.match(/\bbed(?:room)?\s*[- ]?0?(\d+)\b/);
-        if (bed) room = `Bedroom-${bed[1]}`;
+        for (const [name, pattern] of aliases) if (pattern.test(searchable)) { room = name; break; }
     }
-    const categoryTerms = ["Civil", "Electrical", "Plumbing", "Painting", "Carpentry", "False Ceiling", "Flooring", "Lighting", "Demolition", "Wall Finishes"];
-    const category = categoryTerms.find(term => new RegExp(`\\b${term.replace(/ /g, "\\s+")}\\b`, "i").test(text));
-    const skuMatch = text.match(/\bSKU\s*[:：-]\s*([^|;]{2,90})/i) ||
-        text.match(/\b(?:ITEM NAME|ITEM|DESCRIPTION)\s*[:：-]\s*([^|;]{2,90})/i);
-    const sku = skuMatch ? skuMatch[1].trim().slice(0, 90) : "";
-    return { room: room || "Room not identified", categorySku: [category, sku].filter(Boolean).join(" · ") || "Category / SKU not identified" };
+    if (!room) {
+        const bed = searchable.match(/\b(?:master\s*bedroom|bed\s*room|bedroom|bed)\s*[-#:]?\s*0?(\d+)\b/i);
+        if (bed) room = `Bedroom-${Number(bed[1])}`;
+        else if (/\bmaster\s*bedroom\b/i.test(searchable)) room = "Bedroom-1";
+    }
+
+    const categoryRules = [
+        ["False Ceiling", /\b(false\s*ceiling|pop\s*ceiling|gypsum\s*ceiling|ceiling\s*bulkhead|ceiling\s*groove)\b/i],
+        ["Electrical", /\b(electrical|switch\s*board|switch\s*point|light\s*point|power\s*point|socket|wiring|conduit|db\s*box)\b/i],
+        ["Lighting", /\b(lighting|downlight|spotlight|track\s*light|profile\s*light|cove\s*light|chandelier)\b/i],
+        ["Plumbing", /\b(plumbing|water\s*supply|drainage|cp\s*fitting|sanitary|basin|faucet|shower|wc\b|toilet\s*fixture)\b/i],
+        ["Flooring", /\b(flooring|floor\s*tile|vitrified|marble|granite\s*floor|skirting|wooden\s*floor)\b/i],
+        ["Carpentry", /\b(carpentry|wardrobe|shutter|plywood|mdf|hdh(mr|w)|drawer|loft|cabinet|kitchen\s*unit|modular\s*kitchen)\b/i],
+        ["Painting", /\b(painting|emulsion|texture\s*paint|putty|primer|polish|wall\s*paint)\b/i],
+        ["Civil", /\b(civil|demolition|brick\s*wall|block\s*wall|plaster|punning|masonry|wall\s*niche|waterproofing|granite\s*platform)\b/i],
+        ["Glass & Mirror", /\b(mirror|glass\s*partition|toughened\s*glass|glass\s*door)\b/i],
+        ["HVAC", /\b(ac\s*provision|air\s*condition|hvac|vrv|vrf|split\s*ac)\b/i]
+    ];
+    const explicitCategory = searchable.match(/\b(?:category|trade|discipline)\s*[:\-]\s*(civil|electrical|plumbing|painting|carpentry|false\s*ceiling|flooring|lighting|hvac)\b/i);
+    let category = explicitCategory ? explicitCategory[1].replace(/\s+/g," ") : "";
+    if (category) category = category.replace(/\b\w/g, c => c.toUpperCase());
+    if (!category) {
+        const scored = categoryRules.map(([name, pattern]) => ({name, hits:(searchable.match(new RegExp(pattern.source, "gi")) || []).length})).filter(x=>x.hits>0).sort((a,b)=>b.hits-a.hits);
+        category = scored[0]?.name || "Category not identified";
+    }
+    return {room: room || "Room not identified", category};
+}
+
+let gfcPageModalRenderQueue = Promise.resolve();
+let gfcPageModalRequestId = 0;
+async function openGFCPageModal(pageNumber) {
+    const modal = document.getElementById("gfcPageModal");
+    const canvas = document.getElementById("gfcPageModalCanvas");
+    const title = document.getElementById("gfcPageModalTitle");
+    if (!modal || !canvas) return;
+    const requestId = ++gfcPageModalRequestId;
+    title.textContent = `GFC Drawing · Page ${pageNumber}`;
+    modal.classList.remove("hidden");
+    gfcPageModalRenderQueue = gfcPageModalRenderQueue.catch(() => {}).then(async () => {
+        if (requestId !== gfcPageModalRequestId) return;
+        try {
+            await renderGFCPagePreview(pageNumber, canvas);
+        } catch (error) {
+            console.error("Unable to open GFC page", error);
+            if (requestId === gfcPageModalRequestId) title.textContent = `GFC Drawing · Page ${pageNumber} (render failed)`;
+        }
+    });
+    await gfcPageModalRenderQueue;
 }
 
 function suggestRoomPages() {
@@ -659,6 +683,8 @@ document.addEventListener("DOMContentLoaded", () => {
         handleSitePhotos(event.target.files);
         event.target.value = "";
     });
+    document.getElementById("closeGfcPageModal")?.addEventListener("click", () => document.getElementById("gfcPageModal")?.classList.add("hidden"));
+    document.getElementById("gfcPageModal")?.addEventListener("click", event => { if (event.target.id === "gfcPageModal") event.currentTarget.classList.add("hidden"); });
     document.getElementById("closeSitePhotoModal")?.addEventListener("click", () => {
         document.getElementById("sitePhotoModal")?.classList.add("hidden");
     });
@@ -680,17 +706,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     document.addEventListener("gfc-pdf-index-ready", () => renderRoomPageCards());
 });
-
-// Save the master and advance into the room configuration step.
-const originalSaveProjectMasterForRoomSetup = window.saveProjectMaster;
-if (typeof originalSaveProjectMasterForRoomSetup === "function") {
-    window.saveProjectMaster = function () {
-        originalSaveProjectMasterForRoomSetup();
-        if (projectMaster?.validationQueue?.length) {
-            setTimeout(showRoomConfiguration, 220);
-        }
-    };
-}
 
 // Re-render the reference panel whenever the existing queue changes SKU.
 if (typeof window.loadQueueItem === "function") {

@@ -244,10 +244,6 @@
       <div class="mapped-page-summary"><b>Mapped pages for selected room</b><div id="roomMappedTags" class="mapping-tags"><span class="muted-note">No pages mapped yet.</span></div></div>
     </div>
     <aside class="room-config-side">
-      <section class="room-page-preview-panel">
-        <h3 id="roomPagePreviewTitle">GFC page preview</h3>
-        <div class="room-page-preview-canvas-wrap"><canvas id="roomPagePreviewCanvas"></canvas><p id="roomPagePreviewEmpty" class="muted-note">Hover over a GFC page card to preview it here.</p></div>
-      </section>
       <div class="upload-card room-modular-upload-card">
         <h3>Modular Docket – Selected Room</h3>
         <label for="modularPdfInput" class="upload-button">＋ Upload Modular Docket PDF(s)</label>
@@ -603,6 +599,13 @@
     </div>
 
 </section>
+
+<div id="gfcPageModal" class="site-photo-modal hidden" role="dialog" aria-modal="true" aria-labelledby="gfcPageModalTitle">
+  <div class="site-photo-modal-inner gfc-page-modal-inner">
+    <div class="site-photo-modal-header"><b id="gfcPageModalTitle">GFC drawing page</b><button type="button" id="closeGfcPageModal">Close ✕</button></div>
+    <div class="gfc-page-modal-body"><canvas id="gfcPageModalCanvas"></canvas></div>
+  </div>
+</div>
 
 <div id="sitePhotoModal" class="site-photo-modal hidden">
   <div class="site-photo-modal-inner">

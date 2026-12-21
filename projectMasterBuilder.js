@@ -309,19 +309,11 @@ console.log(
     projectMaster
 );
 
-document
-.getElementById(
-    "validationSection"
-)
-.classList
-.remove(
-    "hidden"
-);
-
 alert(
     "Project Master Saved"
 );
 
+return true;
 
 }
 
@@ -354,11 +346,11 @@ function getProjectInfo() {
 // =====================================
 
 document
-.getElementById(
-    "saveProjectMasterBtn"
-)
-.addEventListener(
-    "click",
-    saveProjectMaster
-);
+.getElementById("saveProjectMasterBtn")
+?.addEventListener("click", () => {
+    const saved = saveProjectMaster();
+    if (saved && typeof showRoomConfiguration === "function") {
+        showRoomConfiguration();
+    }
+});
 

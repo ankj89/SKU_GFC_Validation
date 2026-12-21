@@ -1,0 +1,26 @@
+GFC Validation V22 – Workflow, Room Mapping and Validation Layout
+
+Baseline: V21 (which retains the V17 application build and V20 PDF rendering correction).
+
+Changes:
+1. BOQ Master Save Project Master now navigates to Room Configuration only after save validation succeeds. Removed the previous direct reveal of the GFC Validation screen and removed the delayed duplicate navigation wrapper.
+2. Room Configuration GFC mapping changed from thumbnail cards plus a preview panel to a scrollable table with Page, extracted Room, extracted Category and Map checkbox columns.
+3. Clicking a page number opens that GFC PDF page in a dedicated full-size modal. Removed the unusable hover preview panel.
+4. Improved text extraction interpretation using PDF text positioning/line reconstruction, project room names and aliases, explicit category labels, and keyword-based category classification. Scanned/image-only pages without selectable PDF text remain unidentified and require manual review.
+5. GFC Validation layout: expanded the left Site Reference rail and right Annotation rail to span the full drawing-plus-validation workspace height. Drawing viewers use a bounded central area with a 60:40 GFC/Modular split and vertical divider. Validation panels remain below and independently scrollable.
+
+Files modified:
+- index.html
+- projectMasterBuilder.js
+- roomSiteIntegration.js
+- style.css
+
+Not modified:
+- SKU Validation fields and structure
+- Category Validation fields, checklist definitions or structure
+- validationStore.js, checklistEngine.js, checklistConfig.js, app.js, pdfViewer.js, drawingSets.js
+
+Checks:
+- HTML parse/structure checks passed (5 workflow steps; preview panel removed; page modal present; unique Save Project Master button).
+- JavaScript syntax checks passed for all files except boqReview.js, which has an existing syntax error at line 119 (Unexpected token '{') and was not modified in this revision.
+- Browser-based rendering could not be completed in this environment; local browser navigation was blocked by the execution environment. Do not treat visual rendering as verified.

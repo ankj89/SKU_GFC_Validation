@@ -236,6 +236,39 @@
 <h3>Site reference – <span id="siteReferenceRoomName">—</span></h3>
 <div class="site-reference-block"><h4>Site report insights</h4><div id="validationSiteReportInsights"><span class="muted-note">No site report uploaded.</span></div></div>
 <div class="site-reference-block"><h4>Site photographs</h4><div class="site-photo-grid" id="validationSitePhotos"></div></div>
+</section><section class="modular-validation-viewer">
+<div class="drawing-viewer-heading">
+<h3>Modular Docket – <span id="modularValidationPageLabel">No pages uploaded for this room</span></h3>
+<div class="modular-page-navigation">
+<button class="secondary-btn" id="modularPrevPageBtn" type="button">Previous</button>
+<span id="modularPageCounter">Page 0 / 0</span>
+<button class="secondary-btn" id="modularNextPageBtn" type="button">Next</button>
+</div>
+</div>
+<div class="hidden" id="modularValidationThumbnails"></div>
+<div class="modular-validation-expanded">
+<div class="modular-validation-canvas-wrap">
+<canvas id="modularValidationCanvas"></canvas>
+<canvas class="drawing-annotation-layer" id="modularAnnotationCanvas"></canvas>
+</div>
+</div>
+</section></div><div class="validation-workspace-column validation-workspace-right"><section aria-label="Drawing annotation tools" class="drawing-annotation-toolbar">
+<b>Drawing annotations</b>
+<select aria-label="Annotation drawing" id="annotationTargetSelect">
+<option value="GFC">GFC drawing</option>
+<option value="MODULAR">Modular docket</option>
+</select>
+<select aria-label="Annotation tool" id="annotationToolSelect">
+<option value="pen">Freehand</option>
+<option value="arrow">Arrow</option>
+<option value="rectangle">Rectangle</option>
+<option value="text">Text note</option>
+</select>
+<input aria-label="Annotation colour" id="annotationColorInput" type="color" value="#e11d48"/>
+<button class="secondary-btn" id="undoAnnotationBtn" type="button">Undo</button>
+<button class="secondary-btn" id="clearAnnotationBtn" type="button">Clear page markups</button>
+<button class="primary-btn" id="exportAnnotatedPdfsBtn" type="button">Export annotated drawing PDFs</button>
+<span class="muted-note" id="annotationStatus">Markups are saved automatically with this project.</span>
 </section><section class="sku-validation-card" id="skuValidationPanel">
 <div class="sku-validation-heading">
 <div class="sku-validation-title-group"><h2>SKU Validation</h2><span class="sku-validation-state">Pending</span></div>
@@ -307,39 +340,6 @@
 </div><!-- /.sku-validation-inputs -->
 </div><!-- /.sku-validation-content -->
 </div><!-- /#skuValidationBody -->
-</section></div><div class="validation-workspace-column validation-workspace-right"><section class="modular-validation-viewer">
-<div class="drawing-viewer-heading">
-<h3>Modular Docket – <span id="modularValidationPageLabel">No pages uploaded for this room</span></h3>
-<div class="modular-page-navigation">
-<button class="secondary-btn" id="modularPrevPageBtn" type="button">Previous</button>
-<span id="modularPageCounter">Page 0 / 0</span>
-<button class="secondary-btn" id="modularNextPageBtn" type="button">Next</button>
-</div>
-</div>
-<div class="hidden" id="modularValidationThumbnails"></div>
-<div class="modular-validation-expanded">
-<div class="modular-validation-canvas-wrap">
-<canvas id="modularValidationCanvas"></canvas>
-<canvas class="drawing-annotation-layer" id="modularAnnotationCanvas"></canvas>
-</div>
-</div>
-</section><section aria-label="Drawing annotation tools" class="drawing-annotation-toolbar">
-<b>Drawing annotations</b>
-<select aria-label="Annotation drawing" id="annotationTargetSelect">
-<option value="GFC">GFC drawing</option>
-<option value="MODULAR">Modular docket</option>
-</select>
-<select aria-label="Annotation tool" id="annotationToolSelect">
-<option value="pen">Freehand</option>
-<option value="arrow">Arrow</option>
-<option value="rectangle">Rectangle</option>
-<option value="text">Text note</option>
-</select>
-<input aria-label="Annotation colour" id="annotationColorInput" type="color" value="#e11d48"/>
-<button class="secondary-btn" id="undoAnnotationBtn" type="button">Undo</button>
-<button class="secondary-btn" id="clearAnnotationBtn" type="button">Clear page markups</button>
-<button class="primary-btn" id="exportAnnotatedPdfsBtn" type="button">Export annotated drawing PDFs</button>
-<span class="muted-note" id="annotationStatus">Markups are saved automatically with this project.</span>
 </section><div class="category-panel">
 <h2>Category Validation</h2>
 <input aria-label="Search or select one category" autocomplete="off" id="categorySearch" list="categoryOptions" placeholder="Search or select category…" type="search"/>

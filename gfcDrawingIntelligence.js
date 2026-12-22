@@ -129,8 +129,10 @@
     }
     const ancillary=names.filter(n=>/^(Balcony|Passage)$/.test(n));
     const rooms=names.filter(n=>!ancillary.includes(n));
+    const elevationMatches = [...fullText.toUpperCase().matchAll(/\\b(?:ELEVATION|ELEV\\.?)\\s*(?:NO\\.?\\s*)?[-:#]?\\s*([A-Z]{1,3}\\s*[-/]\\s*[A-Z0-9]{1,3}|[A-Z0-9]{1,3})\\b/g)];
+    const distinctElevations = new Set(elevationMatches.map(m => m[1].replace(/\\s+/g,"").replace(/[-/]$/,""))).size;
     const confidence=rooms.length>=3?"high":rooms.length?"medium":"low";
-    return { fullText, rooms, ancillary, allLabels:names, roomCount:rooms.length, confidence };
+    return { fullText, rooms, ancillary, allLabels:names, roomCount:rooms.length, distinctElevations, confidence };
   }
 
   window.GfcDrawingIntelligence = Object.freeze({ extract, extractCandidates, buildSpatialText, normalize:norm });

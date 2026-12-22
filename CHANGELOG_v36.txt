@@ -1,0 +1,31 @@
+GFC Validation V36 — Room Configuration extraction and editability repair
+
+Baseline: GFC Validation V35 Drawing Intelligence Engine
+
+Root cause addressed:
+- Room Configuration was still rendering through the legacy roomSiteIntegration.js renderer.
+- The V35 extraction and room-name dropdown logic existed in drawingSets.js, but was not connected to the active Room Configuration page.
+- The active renderer displayed a four-column, read-only table and did not populate the GFC room-name selector or PDF docket selector.
+
+Changes:
+1. Connected the active Room Configuration page to GfcDrawingIntelligence.
+2. Populated the GFC room-name dropdown from extracted GFC room labels (excluding ancillary spaces such as balconies and passages).
+3. Added page-level editable room and category fields with project-scoped localStorage overrides.
+4. Updated the active page table to show Page No., Room(s) visible in GFC, Category, Drawing Type, and Map.
+5. Updated Suggest pages to use the selected BOQ room and selected GFC room name, then map matching pages.
+6. Populated the PDF docket selector from the currently loaded GFC PDF.
+7. Extended GFC page indexing with OCR fallback for pages with insufficient embedded-text room labels. OCR checks the normal orientation first and only tries rotated orientations if needed.
+8. Added indexing progress text to the page-count area.
+
+Modified files:
+- roomSiteIntegration.js
+- gfcPageIndexer.js
+- gfcDrawingIntelligence.js
+- pdfViewer.js
+
+Verification:
+- Syntax checks passed for all modified JavaScript files and drawingSets.js.
+- Room extraction fixture returned 8 primary rooms and 2 ancillary spaces.
+- ZIP integrity and HTML parsing checked.
+- Full browser testing and OCR against the user's complete 41-page PDF remain pending.
+- Pre-existing syntax error in boqReview.js remains unchanged and is outside this patch.

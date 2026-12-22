@@ -53,6 +53,7 @@ async function loadPDF(
 ) {
 
     try {
+        window.currentGfcPdfName = file?.name || "Current GFC PDF";
 
         const buffer =
             await file.arrayBuffer();

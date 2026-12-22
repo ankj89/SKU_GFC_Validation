@@ -3848,3 +3848,28 @@ header h1{
 #roomPageCards .gfc-page-mapping-table tr.mapped td{background:#f0f6ff!important}
 #roomPageCards .gfc-map-checkbox{display:flex;justify-content:center;align-items:center;gap:7px;white-space:nowrap}
 #roomPageCards .gfc-page-open-link{border:0;background:transparent;color:#1558a6;font-weight:700;cursor:pointer;padding:4px}
+
+/* V32: editable Room Configuration metadata fields */
+#roomPageCards .gfc-metadata-edit {
+  width:100%; min-width:0; box-sizing:border-box; min-height:34px;
+  padding:6px 8px; border:1px solid #cbd5e1; border-radius:6px;
+  background:#fff; color:#263449; font:inherit;
+}
+#roomPageCards .gfc-metadata-edit:focus {
+  outline:2px solid #8bb8f0; outline-offset:1px; border-color:#2563eb;
+}
+
+/* V32: explicit maximize and minimize states for the floating Modular docket viewer */
+#validationSection #modularValidationViewer.is-maximized {
+  left:2vw !important; top:4vh !important; width:96vw !important; height:92vh !important;
+  max-width:96vw !important; max-height:92vh !important; resize:both !important;
+}
+#validationSection #modularValidationViewer.is-minimized {
+  height:48px !important; min-height:48px !important; max-height:48px !important;
+  resize:none !important; overflow:hidden !important;
+}
+#validationSection #modularValidationViewer.is-minimized .modular-validation-expanded,
+#validationSection #modularValidationViewer.is-minimized #modularValidationThumbnails,
+#validationSection #modularValidationViewer.is-minimized .modular-page-navigation { display:none !important; }
+#validationSection #modularValidationViewer.is-minimized .drawing-viewer-heading { min-height:30px !important; padding:0 !important; }
+#validationSection #modularValidationViewer .modular-overlay-actions button { white-space:nowrap; }

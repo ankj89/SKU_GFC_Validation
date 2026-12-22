@@ -55,7 +55,6 @@ async function handleBOQPDFImport(file) {
 
         sourceRows = rows;
         populateReviewGrid(rows, "BOQ");
-        document.getElementById("boqReviewSection")?.scrollIntoView({ behavior: "smooth" });
     } catch (err) {
         console.error("BOQ PDF import failed:", err);
         alert("BOQ import failed. Please check the PDF and try again.");

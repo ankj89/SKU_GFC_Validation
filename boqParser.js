@@ -61,7 +61,6 @@ async function handleBOQUpload(
 
         renderBOQReviewTable();
 
-        showBOQReview();
 
         alert(
             "BOQ Parsed. Please review extracted items."

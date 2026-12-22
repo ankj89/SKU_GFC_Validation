@@ -78,6 +78,17 @@
     await storeRecord("documents",doc);
     return doc;
   }
+  const metadataOverrideKey = (docId,pageNo) => `${docId}::${Number(pageNo)}`;
+  function getPageMetadataOverrides() {
+    try { return JSON.parse(localStorage.getItem(`gfc-page-metadata-overrides::${projectKey()}`) || "{}"); }
+    catch (_) { return {}; }
+  }
+  function savePageMetadataOverride(docId,pageNo,field,value) {
+    const overrides=getPageMetadataOverrides(), key=metadataOverrideKey(docId,pageNo);
+    if(!overrides[key]) overrides[key]={};
+    overrides[key][field]=String(value||"").trim();
+    localStorage.setItem(`gfc-page-metadata-overrides::${projectKey()}`,JSON.stringify(overrides));
+  }
   function pageMetadata(doc,pageNo) {
     const text = pageText(doc,pageNo).replace(/\s+/g," ").trim();
     const upper = text.toUpperCase();
@@ -136,7 +147,8 @@
       })).sort((a,b)=>b.score-a.score);
       if (scored[0]?.score>0 && scored[0].score>(scored[1]?.score||0)) category=scored[0].name;
     }
-    return {room:room||"Room not identified",category:category||"Category not identified"};
+    const override=getPageMetadataOverrides()[metadataOverrideKey(doc.id,pageNo)]||{};
+    return {room:override.room ?? (room||"Room not identified"),category:override.category ?? (category||"Category not identified")};
   }
   const uid = () => `doc_${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
   const mapKey = (docId, page) => `${docId}::${Number(page)}`;
@@ -286,11 +298,14 @@
           const meta=pageMetadata(doc,n), mapped=mappedPages(room,doc.id).includes(n);
           return `<tr class="${mapped?"mapped":""}">
             <td><button type="button" class="gfc-page-open-link" data-open-drawing-page="${n}">Page ${n} ↗</button></td>
-            <td>${escapeHtml(meta.room)}</td><td>${escapeHtml(meta.category)}</td>
+            <td><input class="gfc-metadata-edit" type="text" aria-label="Room for page ${n}" data-edit-room="${n}" value="${escapeHtml(meta.room)}"></td>
+            <td><input class="gfc-metadata-edit" type="text" aria-label="Category for page ${n}" data-edit-category="${n}" value="${escapeHtml(meta.category)}"></td>
             <td><label class="gfc-map-checkbox"><input type="checkbox" data-map-drawing-page="${n}" ${mapped?"checked":""}> Yes</label></td>
           </tr>`;
         }).join("") || '<tr><td colspan="4">No pages match this search.</td></tr>'}</tbody>
       </table>`;
+    container.querySelectorAll("[data-edit-room]").forEach(input=>input.addEventListener("change",()=>{savePageMetadataOverride(doc.id,Number(input.dataset.editRoom),"room",input.value);}));
+    container.querySelectorAll("[data-edit-category]").forEach(input=>input.addEventListener("change",()=>{savePageMetadataOverride(doc.id,Number(input.dataset.editCategory),"category",input.value);}));
     container.querySelectorAll("[data-map-drawing-page]").forEach(input=>input.addEventListener("change",()=>{
       const n=Number(input.dataset.mapDrawingPage), key=normalize(room);
       if(!drawingMappings[key])drawingMappings[key]={};
@@ -644,6 +659,36 @@
       $("modularNextPageBtn")?.addEventListener("click",()=>stepModular(1));
       document.addEventListener("keydown",event=>{if(event.key==="Escape") $("modularValidationViewer")?.classList.remove("is-open");});
       $("closeModularExpandedBtn")?.addEventListener("click",()=>$("modularValidationViewer")?.classList.remove("is-open"));
+      const modularViewer=$("modularValidationViewer");
+      const maximizeModularBtn=$("maximizeModularViewerBtn");
+      const minimizeModularBtn=$("minimizeModularViewerBtn");
+      const saveViewerGeometry=()=>{
+        const r=modularViewer?.getBoundingClientRect();
+        if(r) modularViewer.dataset.restoreGeometry=JSON.stringify({left:r.left,top:r.top,width:r.width,height:r.height});
+      };
+      const restoreViewerGeometry=()=>{
+        try {
+          const g=JSON.parse(modularViewer?.dataset.restoreGeometry||"null");
+          if(g&&modularViewer){modularViewer.style.setProperty("left",g.left+"px","important");modularViewer.style.setProperty("top",g.top+"px","important");modularViewer.style.setProperty("width",g.width+"px","important");modularViewer.style.setProperty("height",g.height+"px","important");}
+        } catch(_) {}
+      };
+      maximizeModularBtn?.addEventListener("click",()=>{
+        if(!modularViewer)return;
+        const active=!modularViewer.classList.contains("is-maximized");
+        if(active){saveViewerGeometry();modularViewer.classList.remove("is-minimized");modularViewer.classList.add("is-maximized");
+          modularViewer.style.setProperty("left","2vw","important");modularViewer.style.setProperty("top","4vh","important");modularViewer.style.setProperty("width","96vw","important");modularViewer.style.setProperty("height","92vh","important");}
+        else {modularViewer.classList.remove("is-maximized");restoreViewerGeometry();}
+        maximizeModularBtn.textContent=active?"Restore":"Maximize";maximizeModularBtn.setAttribute("aria-pressed",String(active));
+        if(minimizeModularBtn){minimizeModularBtn.textContent="Minimize";minimizeModularBtn.setAttribute("aria-pressed","false");}
+      });
+      minimizeModularBtn?.addEventListener("click",()=>{
+        if(!modularViewer)return;
+        const active=!modularViewer.classList.contains("is-minimized");
+        if(active){saveViewerGeometry();modularViewer.classList.remove("is-maximized");modularViewer.classList.add("is-minimized");modularViewer.style.setProperty("height","48px","important");}
+        else {modularViewer.classList.remove("is-minimized");restoreViewerGeometry();}
+        minimizeModularBtn.textContent=active?"Restore":"Minimize";minimizeModularBtn.setAttribute("aria-pressed",String(active));
+        if(maximizeModularBtn){maximizeModularBtn.textContent="Maximize";maximizeModularBtn.setAttribute("aria-pressed","false");}
+      });
       $("viewModularSideBySideBtn")?.addEventListener("click",()=>{
         const viewer=$("modularValidationViewer");
         if(!viewer)return;

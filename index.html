@@ -164,10 +164,10 @@
 </div>
 <aside class="room-config-side">
 <div class="upload-card room-modular-upload-card">
-<h3>Modular Docket – Selected Room</h3>
+<h3>Modular Docket – Room Mapping</h3>
 <label class="upload-button" for="modularPdfInput">＋ Upload Modular Docket PDF(s)</label>
 <input accept=".pdf,application/pdf" id="modularPdfInput" multiple="" type="file"/>
-<p class="muted-note">Upload the modular/woodwork drawings for the selected room. Multiple PDFs are supported.</p>
+<p class="muted-note">Upload the modular/woodwork PDF(s). Extracted room names can then be mapped to the selected BOQ room below.</p>
 <div class="file-status" id="modularUploadStatus">No Modular docket uploaded for this room.</div>
 <div class="room-modular-upload-list" id="roomModularUploadList"></div>
 </div>
@@ -402,6 +402,7 @@
 <script src="excelExport.js"></script>
 <script src="app.js"></script>
 <script src="roomSiteIntegration.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="drawingSets.js"></script>
 <div class="jump-modal hidden" id="jumpModal">
 <div class="jump-box">

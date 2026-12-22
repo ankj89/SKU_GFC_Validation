@@ -66,17 +66,30 @@
     });
   }
   async function buildPageIndex(doc) {
-    if(doc.pageIndex?.length===doc.pageCount) return doc;
+    if(doc.pageIndex?.length===doc.pageCount && doc.pageIndex.every(p=>Array.isArray(p.items))) return doc;
     const pdf=await pdfjsLib.getDocument({data:new Uint8Array(doc.bytes.slice(0))}).promise;
     const pageIndex=[];
     for(let n=1;n<=pdf.numPages;n++){
       const page=await pdf.getPage(n);
       const content=await page.getTextContent();
-      pageIndex.push({page:n,text:(content.items||[]).map(x=>x.str||"").join(" ")});
+      const items=(content.items||[]).map(x=>({str:x.str||"",transform:Array.isArray(x.transform)?x.transform.slice():[],width:Number(x.width)||0,height:Number(x.height)||0}));
+      let text=items.map(x=>x.str).join(" ");
+      if(!extractVisibleGfcRooms(text).length){
+        try { const ocr=await ocrPdfPage(page); if(ocr)text += "\n"+ocr; } catch(error){ console.warn("Optional drawing OCR unavailable",error); }
+      }
+      pageIndex.push({page:n,text,items});
     }
     doc.pageIndex=pageIndex;
     await storeRecord("documents",doc);
     return doc;
+  }
+  async function ocrPdfPage(page) {
+    if(!window.Tesseract?.recognize) return "";
+    const viewport=page.getViewport({scale:2.2}), canvas=document.createElement("canvas");
+    canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+    await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
+    const result=await window.Tesseract.recognize(canvas,"eng",{logger:()=>{}});
+    return result?.data?.text||"";
   }
   const metadataOverrideKey = (docId,pageNo) => `${docId}::${Number(pageNo)}`;
   function getPageMetadataOverrides() {
@@ -90,7 +103,7 @@
     localStorage.setItem(`gfc-page-metadata-overrides::${projectKey()}`,JSON.stringify(overrides));
   }
   function extractVisibleGfcRooms(text) {
-    const source=String(text||"").replace(/\s+/g," ").trim();
+    const source=String(text||"").replace(/[\u00a0\t]+/g," ").replace(/\s+/g," ").trim();
     const upper=source.toUpperCase();
     const found=[];
     const add=value=>{
@@ -99,26 +112,52 @@
       const key=normalize(clean).replace(/\b0+(\d+)\b/g,"$1");
       if(!found.some(x=>normalize(x).replace(/\b0+(\d+)\b/g,"$1")===key)) found.push(clean);
     };
-    // Explicit room-name fields in title blocks.
+    // Capture explicit room fields, including non-standard title-block formats.
     const labelRe=/\b(?:ROOM\s*NAME|ROOM)\s*[:：]\s*([^|;]{2,55}?)(?=\s+(?:CATEGORY|TRADE|DISCIPLINE|DRAWING\s*(?:TITLE|NAME|NO)|DATE|SCALE|SKU|DESCRIPTION)\s*[:：-]|[|;]|$)/gi;
     for(const m of source.matchAll(labelRe)) add(m[1]);
-    // Numbered room labels commonly printed inside floor plans.
-    for(const m of upper.matchAll(/\bROOM\s*[-–:]?\s*0*(\d{1,2})\b/g)) add(`ROOM-${Number(m[1])}`);
-    for(const m of upper.matchAll(/\b(?:TOILET|BATHROOM|BATH|BALCONY)\s*[-–:]?\s*0*(\d{1,2})\b/g)) add(`${m[0].replace(/\s+/g,"-").replace(/--+/g,"-").replace(/-$/,"-").replace(/-0+(\d+)/,"-$1")}`);
+
+    // Prefer the longest composite labels first. A combined label is one room,
+    // not separate Living and Dining rooms.
+    const composites=[
+      ["Living & Dining",/\bLIVING\s*(?:&|AND|\+)\s*DINING\b/gi],
+      ["Living / Dining",/\bLIVING\s*[/]\s*DINING\b/gi],
+      ["Kitchen & Dining",/\bKITCHEN\s*(?:&|AND)\s*DINING\b/gi],
+      ["Bed Room & Study",/\bBED\s*ROOM\s*(?:&|AND)\s*STUDY\b/gi]
+    ];
+    const compositeFound=new Set();
+    for(const [name,pattern] of composites){if(pattern.test(source)){add(name);compositeFound.add(name);}}
+
+    // Numbered/typed spaces. Preserve the drawing's own numbered room labels.
+    for(const m of upper.matchAll(/\bROOM\s*[-–:#]?\s*0*(\d{1,2})\b/g)) add(`ROOM-${Number(m[1])}`);
+    for(const m of upper.matchAll(/\b(?:TOILET|BATHROOM|BATH|POWDER\s*ROOM)\s*[-–:#]?\s*0*(\d{1,2})\b/g)) add(m[0].replace(/\s+/g,"-").replace(/--+/g,"-").replace(/-0+(\d+)/,"-$1"));
+
     const aliases=[
-      ["Master Bedroom",/\bMASTER\s*BED(?:ROOM)?\b/g],
+      ["Master Bedroom",/\bMASTER\s*BED(?:\s*ROOM)?\b/g],
+      ["Guest Bedroom",/\bGUEST\s*BED(?:\s*ROOM)?\b/g],
       ["Bedroom-1",/\b(?:BEDROOM|BED\s*ROOM|BED|BR)\s*0?1\b/g],
       ["Bedroom-2",/\b(?:BEDROOM|BED\s*ROOM|BED|BR)\s*0?2\b/g],
       ["Bedroom-3",/\b(?:BEDROOM|BED\s*ROOM|BED|BR)\s*0?3\b/g],
-      ["Living & Dining",/\bLIVING\s*(?:&|AND)\s*DINING\b/g],
       ["Living",/\bLIVING(?:\s+ROOM)?\b/g], ["Dining",/\bDINING(?:\s+ROOM)?\b/g],
       ["Kitchen",/\bKITCHEN\b/g], ["Common Bath",/\bCOMMON\s*BATH(?:ROOM)?\b/g],
-      ["Guest Toilet",/\bGUEST\s*TOILET\b/g], ["Passage",/\bPASSAGE|CORRIDOR\b/g],
-      ["Foyer",/\bFOYER\b/g], ["Utility",/\bUTILITY\b/g], ["Balcony",/\bBALCONY\b/g]
+      ["Guest Toilet",/\bGUEST\s*TOILET\b/g], ["Toilet",/\bTOILET(?:\s*[-–:]?\s*\d+)?\b/g],
+      ["Bathroom",/\bBATHROOM(?:\s*[-–:]?\s*\d+)?\b/g], ["Balcony",/\bBALCONY\b/g],
+      ["Passage",/\bPASSAGE|CORRIDOR\b/g], ["Foyer",/\bFOYER\b/g],
+      ["Utility",/\bUTILITY\b/g], ["Study",/\bSTUDY(?:\s+ROOM)?\b/g],
+      ["Pooja",/\bPOOJA(?:\s+ROOM)?\b/g], ["Store",/\bSTORE(?:\s+ROOM)?\b/g],
+      ["Laundry",/\bLAUNDRY\b/g], ["Servant Room",/\bSERVANT\s*ROOM\b/g]
     ];
-    for(const [name,pattern] of aliases) if(pattern.test(upper)) add(name);
-    // A generic numbered room is more reliable than a guessed BOQ room name.
+    for(const [name,pattern] of aliases){
+      // Do not split a composite label into its component rooms.
+      if((name==="Living" && (compositeFound.has("Living & Dining")||compositeFound.has("Living / Dining"))) ||
+         (name==="Dining" && (compositeFound.has("Living & Dining")||compositeFound.has("Living / Dining")||compositeFound.has("Kitchen & Dining"))) ||
+         (name==="Toilet" && /\bTOILET\s*[-–:#]?\s*\d+\b/i.test(source)) ||
+         (name==="Bathroom" && /\bBATHROOM\s*[-–:#]?\s*\d+\b/i.test(source))) continue;
+      if(pattern.test(upper)) add(name);
+    }
     return found;
+  }
+  function isPrimaryRoomName(name) {
+    return !/^(balcony|toilet(?:[- ]?\d+)?|bathroom(?:[- ]?\d+)?|common bath|guest toilet|passage|foyer|utility|store|laundry)$/i.test(String(name||"").trim());
   }
   function countDistinctElevations(text) {
     const source=String(text||"").toUpperCase();
@@ -131,7 +170,7 @@
     return values.size;
   }
   function classifyGfcDrawing(text,rooms) {
-    const distinct=(rooms||[]).map(x=>normalize(x)).filter(Boolean);
+    const distinct=(rooms||[]).filter(isPrimaryRoomName).map(x=>normalize(x)).filter(Boolean);
     if(new Set(distinct).size>=3) return "Full home dwg";
     return countDistinctElevations(text)>1 ? "Room dwg - Plan" : "Room dwg - Elevation";
   }
@@ -210,8 +249,13 @@
     const textPages = [];
     for (let n = 1; n <= loading.numPages; n++) {
       const page = await loading.getPage(n);
-      const text = await page.getTextContent();
-      textPages.push({ page: n, text: (text.items || []).map(x => x.str || "").join(" ") });
+      const content = await page.getTextContent();
+      const items=(content.items||[]).map(x=>({str:x.str||"",transform:Array.isArray(x.transform)?x.transform.slice():[],width:Number(x.width)||0,height:Number(x.height)||0}));
+      let text=items.map(x=>x.str).join(" ");
+      if(extractVisibleGfcRooms(text).length===0){
+        try { const ocr=await ocrPdfPage(page); if(ocr)text += "\n"+ocr; } catch(error){console.warn("Optional drawing OCR unavailable",error);}
+      }
+      textPages.push({ page: n, text, items });
     }
     doc.pageIndex = textPages;
     await storeRecord("documents", doc);
@@ -381,10 +425,26 @@
   }
   function escapeHtml(s) { return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
+  const modularRoomMapKey=()=>`gfc-modular-room-map::${projectKey()}`;
+  function getModularRoomMap(){try{return JSON.parse(localStorage.getItem(modularRoomMapKey())||"{}");}catch(_){return {};}}
+  function saveModularRoomMap(map){localStorage.setItem(modularRoomMapKey(),JSON.stringify(map));}
+  function getModularRoomSummary(){
+    const summary=new Map();
+    docsForType("MODULAR").forEach(doc=>Array.from({length:doc.pageCount},(_,i)=>i+1).forEach(page=>{
+      const meta=pageMetadata(doc,page),names=meta.rooms.length?meta.rooms:["Room not identified"];
+      names.forEach(name=>{const key=normalize(name);if(!summary.has(key))summary.set(key,{name,pages:0,docs:new Set()});const item=summary.get(key);item.pages++;item.docs.add(doc.id);});
+    }));
+    return [...summary.values()].sort((a,b)=>a.name.localeCompare(b.name));
+  }
   function roomDocs(type, room=currentSKU?.room) {
     const docs=docsForType(type);
-    if(type==="MODULAR") return docs.filter(d=>normalize(d.roomName)===normalize(room))
-      .map(d=>({doc:d,pages:Array.from({length:d.pageCount},(_,i)=>i+1)}));
+    if(type==="MODULAR"){
+      const map=getModularRoomMap();
+      return docs.map(doc=>({doc,pages:Array.from({length:doc.pageCount},(_,i)=>i+1).filter(page=>{
+        const names=pageMetadata(doc,page).rooms;
+        return names.some(name=>normalize(map[normalize(name)]||"")===normalize(room));
+      })})).filter(x=>x.pages.length);
+    }
     return docs.map(d=>({doc:d,pages:mappedPages(room,d.id)})).filter(x=>x.pages.length);
   }
 
@@ -662,10 +722,25 @@
   }
   function renderRoomModularUploadList(roomName=$("roomMappingSelect")?.value||"") {
     const host=$("roomModularUploadList"); if(!host)return;
-    const docs=docsForType("MODULAR").filter(d=>normalize(d.roomName)===normalize(roomName));
-    host.innerHTML=docs.length?docs.map(d=>`<div class="room-modular-upload-item"><span>${escapeHtml(d.name)} · ${d.pageCount} pages</span></div>`).join(""):'<span class="muted-note">No Modular docket uploaded for this room.</span>';
+    const docs=docsForType("MODULAR"), map=getModularRoomMap(), summary=getModularRoomSummary();
+    if(!docs.length){host.innerHTML='<span class="muted-note">No Modular docket uploaded.</span>';}
+    else if(!summary.length){host.innerHTML='<span class="muted-note">No room names detected in the Modular PDFs. Text-based extraction or OCR may be required.</span>';}
+    else {
+      host.innerHTML=`<table class="modular-room-map-table"><thead><tr><th>Room name (from PDF)</th><th>Page count</th><th>Map to selected BOQ room</th></tr></thead><tbody>${summary.map(item=>{
+        const checked=normalize(map[normalize(item.name)]||"")===normalize(roomName);
+        return `<tr><td>${escapeHtml(item.name)}</td><td>${item.pages}</td><td><label><input type="checkbox" data-modular-room-map="${escapeHtml(item.name)}" ${checked?"checked":""}> ${escapeHtml(roomName||"Select BOQ room")}</label></td></tr>`;
+      }).join("")}</tbody></table>`;
+      host.querySelectorAll("[data-modular-room-map]").forEach(input=>input.addEventListener("change",async()=>{
+        const name=input.dataset.modularRoomMap, current=getModularRoomMap();
+        if(input.checked){if(!roomName){input.checked=false;alert("Select a BOQ room before mapping Modular room names.");return;}current[normalize(name)]=roomName;}
+        else if(normalize(current[normalize(name)]||"")===normalize(roomName)) delete current[normalize(name)];
+        saveModularRoomMap(current);await renderValidationDrawings();renderRoomModularUploadList(roomName);
+      }));
+    }
+    const mappedCount=summary.filter(item=>normalize(map[normalize(item.name)]||"")===normalize(roomName)).length;
+    const mappedPagesCount=summary.filter(item=>normalize(map[normalize(item.name)]||"")===normalize(roomName)).reduce((n,item)=>n+item.pages,0);
     const status=$("modularUploadStatus");
-    if(status)status.textContent=docs.length?`${docs.length} PDF(s) · ${docs.reduce((n,d)=>n+d.pageCount,0)} pages uploaded for ${roomName}.`:"No Modular docket uploaded for this room.";
+    if(status)status.textContent=docs.length?`${docs.length} Modular PDF(s) · ${summary.length} extracted room name(s) · ${mappedPagesCount} page(s) mapped to ${roomName||"no BOQ room"}.`:"No Modular docket uploaded.";
   }
   function renderDocPrevNext() {
     ["prevPageBtn","nextPageBtn"].forEach((id)=>{
@@ -763,7 +838,7 @@
         await deleteRecords("documents",d=>d.projectId===projectKey());
         await deleteRecords("annotations",a=>a.projectId===projectKey());
         drawingDocs=[];drawingMappings={};annotationRecords={};activeGfcDocId="";activeModularDocId="";
-        localStorage.removeItem(mappingKey());localStorage.removeItem(roomPairMapKey());localStorage.removeItem(`gfc-page-metadata-overrides::${projectKey()}`);
+        localStorage.removeItem(mappingKey());localStorage.removeItem(roomPairMapKey());localStorage.removeItem(modularRoomMapKey());localStorage.removeItem(`gfc-page-metadata-overrides::${projectKey()}`);
         renderDocSelectors();populateGfcRoomSelect();renderDrawingMappingSummary();renderRoomModularUploadList();
         const g=$("gfcUploadStatus");if(g)g.textContent="No GFC docket uploaded.";
         const m=$("modularUploadStatus");if(m)m.textContent="No Modular docket uploaded for this room.";

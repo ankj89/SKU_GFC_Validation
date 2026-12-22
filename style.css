@@ -3887,3 +3887,13 @@ header h1{
 .gfc-page-mapping-table th:nth-child(5){width:100px!important}
 .gfc-drawing-type-label{display:inline-block;padding:5px 8px;border-radius:6px;background:#eef3f8;color:#29445f;font-size:12px;font-weight:700;white-space:normal}
 @media(max-width:760px){.room-pair-mapping-controls{grid-template-columns:1fr}.room-pair-mapping-controls button{width:100%}}
+
+
+/* Modular docket room-to-BOQ mapping table */
+.modular-room-map-table { width:100%; border-collapse:collapse; font-size:12px; margin-top:8px; }
+.modular-room-map-table th,.modular-room-map-table td { padding:8px 7px; border-bottom:1px solid #e2e8f0; text-align:left; vertical-align:middle; }
+.modular-room-map-table th { background:#eef4fb; color:#334155; font-weight:700; }
+.modular-room-map-table td:nth-child(2) { text-align:center; width:76px; font-variant-numeric:tabular-nums; }
+.modular-room-map-table td:last-child { white-space:nowrap; }
+.modular-room-map-table input[type=checkbox] { width:16px; height:16px; vertical-align:middle; margin-right:5px; }
+.room-modular-upload-list { max-height:260px; overflow:auto; }

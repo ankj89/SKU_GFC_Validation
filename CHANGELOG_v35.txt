@@ -1,0 +1,28 @@
+GFC Validation V35 – Drawing Intelligence Engine
+
+Baseline: GFC_Validation_v34_Smart_Room_Extraction_Modular_Room_Mapping.zip
+
+Changes:
+1. Added gfcDrawingIntelligence.js as a dedicated room-label extraction module.
+2. Kept complete embedded PDF text and OCR text as separate evidence sources. All available text remains searchable and available to category extraction.
+3. Uses positioned PDF text items as an additional fallback when embedded text is absent.
+4. Added room-label recognition for composite labels (Living & Dining, Kitchen & Dining), Living Hall, Dining Area, numbered bedrooms/rooms, toilets, bathrooms, study, utility, pooja, store and other common spaces.
+5. Avoids splitting a composite room label into its component room names.
+6. Prevents the same labels being counted twice when both embedded PDF text and OCR detect them.
+7. Adds OCR for floor-plan pages when fewer than eight rooms are detected, and for other pages when fewer than three are detected. OCR tries multiple page orientations when the first pass is below the target.
+8. Drawing classification counts toilets and bathrooms as rooms; balconies and passages are ancillary and do not count toward the Full Home threshold.
+9. Adds an intelligence version marker so previously stored V34 page indexes are rebuilt using the V35 extraction engine on next load.
+10. Existing editable metadata, BOQ-to-GFC mapping, Modular room mapping and validation workflows are retained.
+
+Files changed:
+- gfcDrawingIntelligence.js (new)
+- drawingSets.js
+- index.html
+- CHANGELOG_v35.txt
+
+Validation:
+- JavaScript syntax checks passed for all changed JavaScript files.
+- HTML parse check passed.
+- ZIP integrity check passed.
+- A representative text fixture based on the supplied floor-plan labels returned 8 rooms: Kitchen, Living Hall, Dining Area, Toilet 1, Toilet 2, Bedroom 01, Bedroom 02 and Bedroom 03. Balcony and Passage were separately identified as ancillary spaces.
+- Browser-level testing against the actual PDF and OCR runtime remains pending. OCR requires Tesseract.js CDN availability.

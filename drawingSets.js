@@ -66,30 +66,46 @@
     });
   }
   async function buildPageIndex(doc) {
-    if(doc.pageIndex?.length===doc.pageCount && doc.pageIndex.every(p=>Array.isArray(p.items))) return doc;
+    if(doc.intelligenceVersion===2 && doc.pageIndex?.length===doc.pageCount && doc.pageIndex.every(p=>Array.isArray(p.items))) return doc;
     const pdf=await pdfjsLib.getDocument({data:new Uint8Array(doc.bytes.slice(0))}).promise;
     const pageIndex=[];
     for(let n=1;n<=pdf.numPages;n++){
       const page=await pdf.getPage(n);
       const content=await page.getTextContent();
       const items=(content.items||[]).map(x=>({str:x.str||"",transform:Array.isArray(x.transform)?x.transform.slice():[],width:Number(x.width)||0,height:Number(x.height)||0}));
-      let text=items.map(x=>x.str).join(" ");
-      if(!extractVisibleGfcRooms(text).length){
-        try { const ocr=await ocrPdfPage(page); if(ocr)text += "\n"+ocr; } catch(error){ console.warn("Optional drawing OCR unavailable",error); }
+      const text=items.map(x=>x.str).join(" ");
+      const isFloorPlan=/\bFLOOR\s*PLAN\b/i.test(text);
+      let ocrText="";
+      if(extractVisibleGfcRooms(text,items).filter(isPrimaryRoomName).length<(isFloorPlan?8:3)){
+        try { ocrText=await ocrPdfPage(page,isFloorPlan?8:3); } catch(error){ console.warn("Optional drawing OCR unavailable",error); }
       }
-      pageIndex.push({page:n,text,items});
+      pageIndex.push({page:n,text,items,ocrText});
     }
     doc.pageIndex=pageIndex;
+    doc.intelligenceVersion=2;
     await storeRecord("documents",doc);
     return doc;
   }
-  async function ocrPdfPage(page) {
+  async function ocrPdfPage(page, targetRooms=3) {
     if(!window.Tesseract?.recognize) return "";
-    const viewport=page.getViewport({scale:2.2}), canvas=document.createElement("canvas");
-    canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
-    await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;
-    const result=await window.Tesseract.recognize(canvas,"eng",{logger:()=>{}});
-    return result?.data?.text||"";
+    const viewport=page.getViewport({scale:2.6}), base=document.createElement("canvas");
+    base.width=Math.ceil(viewport.width);base.height=Math.ceil(viewport.height);
+    await page.render({canvasContext:base.getContext("2d"),viewport}).promise;
+    const read=async canvas=>{const result=await window.Tesseract.recognize(canvas,"eng",{logger:()=>{}});return result?.data?.text||"";};
+    let text=await read(base);
+    const detected=window.GfcDrawingIntelligence?.extract(text).rooms.length||0;
+    // Rotated labels are common in architectural plans. Only pay the extra OCR cost
+    // when the first pass found fewer than three rooms.
+    if(detected<targetRooms){
+      for(const angle of [90,180,270]){
+        const rotated=document.createElement("canvas"),swap=angle===90||angle===270;
+        rotated.width=swap?base.height:base.width;rotated.height=swap?base.width:base.height;
+        const ctx=rotated.getContext("2d");ctx.translate(rotated.width/2,rotated.height/2);ctx.rotate(angle*Math.PI/180);ctx.drawImage(base,-base.width/2,-base.height/2);
+        const extra=await read(rotated);if(extra)text+="\n"+extra;
+        if((window.GfcDrawingIntelligence?.extract(text).rooms.length||0)>=targetRooms)break;
+      }
+    }
+    return text;
   }
   const metadataOverrideKey = (docId,pageNo) => `${docId}::${Number(pageNo)}`;
   function getPageMetadataOverrides() {
@@ -102,62 +118,14 @@
     overrides[key][field]=String(value||"").trim();
     localStorage.setItem(`gfc-page-metadata-overrides::${projectKey()}`,JSON.stringify(overrides));
   }
-  function extractVisibleGfcRooms(text) {
-    const source=String(text||"").replace(/[\u00a0\t]+/g," ").replace(/\s+/g," ").trim();
-    const upper=source.toUpperCase();
-    const found=[];
-    const add=value=>{
-      const clean=String(value||"").replace(/\s+/g," ").replace(/^[\s:;,.-]+|[\s:;,.-]+$/g,"").trim();
-      if(!clean || clean.length<2 || clean.length>48) return;
-      const key=normalize(clean).replace(/\b0+(\d+)\b/g,"$1");
-      if(!found.some(x=>normalize(x).replace(/\b0+(\d+)\b/g,"$1")===key)) found.push(clean);
-    };
-    // Capture explicit room fields, including non-standard title-block formats.
-    const labelRe=/\b(?:ROOM\s*NAME|ROOM)\s*[:：]\s*([^|;]{2,55}?)(?=\s+(?:CATEGORY|TRADE|DISCIPLINE|DRAWING\s*(?:TITLE|NAME|NO)|DATE|SCALE|SKU|DESCRIPTION)\s*[:：-]|[|;]|$)/gi;
-    for(const m of source.matchAll(labelRe)) add(m[1]);
-
-    // Prefer the longest composite labels first. A combined label is one room,
-    // not separate Living and Dining rooms.
-    const composites=[
-      ["Living & Dining",/\bLIVING\s*(?:&|AND|\+)\s*DINING\b/gi],
-      ["Living / Dining",/\bLIVING\s*[/]\s*DINING\b/gi],
-      ["Kitchen & Dining",/\bKITCHEN\s*(?:&|AND)\s*DINING\b/gi],
-      ["Bed Room & Study",/\bBED\s*ROOM\s*(?:&|AND)\s*STUDY\b/gi]
-    ];
-    const compositeFound=new Set();
-    for(const [name,pattern] of composites){if(pattern.test(source)){add(name);compositeFound.add(name);}}
-
-    // Numbered/typed spaces. Preserve the drawing's own numbered room labels.
-    for(const m of upper.matchAll(/\bROOM\s*[-–:#]?\s*0*(\d{1,2})\b/g)) add(`ROOM-${Number(m[1])}`);
-    for(const m of upper.matchAll(/\b(?:TOILET|BATHROOM|BATH|POWDER\s*ROOM)\s*[-–:#]?\s*0*(\d{1,2})\b/g)) add(m[0].replace(/\s+/g,"-").replace(/--+/g,"-").replace(/-0+(\d+)/,"-$1"));
-
-    const aliases=[
-      ["Master Bedroom",/\bMASTER\s*BED(?:\s*ROOM)?\b/g],
-      ["Guest Bedroom",/\bGUEST\s*BED(?:\s*ROOM)?\b/g],
-      ["Bedroom-1",/\b(?:BEDROOM|BED\s*ROOM|BED|BR)\s*0?1\b/g],
-      ["Bedroom-2",/\b(?:BEDROOM|BED\s*ROOM|BED|BR)\s*0?2\b/g],
-      ["Bedroom-3",/\b(?:BEDROOM|BED\s*ROOM|BED|BR)\s*0?3\b/g],
-      ["Living",/\bLIVING(?:\s+ROOM)?\b/g], ["Dining",/\bDINING(?:\s+ROOM)?\b/g],
-      ["Kitchen",/\bKITCHEN\b/g], ["Common Bath",/\bCOMMON\s*BATH(?:ROOM)?\b/g],
-      ["Guest Toilet",/\bGUEST\s*TOILET\b/g], ["Toilet",/\bTOILET(?:\s*[-–:]?\s*\d+)?\b/g],
-      ["Bathroom",/\bBATHROOM(?:\s*[-–:]?\s*\d+)?\b/g], ["Balcony",/\bBALCONY\b/g],
-      ["Passage",/\bPASSAGE|CORRIDOR\b/g], ["Foyer",/\bFOYER\b/g],
-      ["Utility",/\bUTILITY\b/g], ["Study",/\bSTUDY(?:\s+ROOM)?\b/g],
-      ["Pooja",/\bPOOJA(?:\s+ROOM)?\b/g], ["Store",/\bSTORE(?:\s+ROOM)?\b/g],
-      ["Laundry",/\bLAUNDRY\b/g], ["Servant Room",/\bSERVANT\s*ROOM\b/g]
-    ];
-    for(const [name,pattern] of aliases){
-      // Do not split a composite label into its component rooms.
-      if((name==="Living" && (compositeFound.has("Living & Dining")||compositeFound.has("Living / Dining"))) ||
-         (name==="Dining" && (compositeFound.has("Living & Dining")||compositeFound.has("Living / Dining")||compositeFound.has("Kitchen & Dining"))) ||
-         (name==="Toilet" && /\bTOILET\s*[-–:#]?\s*\d+\b/i.test(source)) ||
-         (name==="Bathroom" && /\bBATHROOM\s*[-–:#]?\s*\d+\b/i.test(source))) continue;
-      if(pattern.test(upper)) add(name);
+  function extractVisibleGfcRooms(text, items=[], ocrText="") {
+    if(window.GfcDrawingIntelligence?.extract) {
+      return window.GfcDrawingIntelligence.extract(text,items,ocrText).allLabels;
     }
-    return found;
+    return [];
   }
   function isPrimaryRoomName(name) {
-    return !/^(balcony|toilet(?:[- ]?\d+)?|bathroom(?:[- ]?\d+)?|common bath|guest toilet|passage|foyer|utility|store|laundry)$/i.test(String(name||"").trim());
+    return !/^(balcony|passage|corridor)$/i.test(String(name||"").trim());
   }
   function countDistinctElevations(text) {
     const source=String(text||"").toUpperCase();
@@ -175,7 +143,8 @@
     return countDistinctElevations(text)>1 ? "Room dwg - Plan" : "Room dwg - Elevation";
   }
   function pageMetadata(doc,pageNo) {
-    const text=pageText(doc,pageNo).replace(/\s+/g," ").trim();
+    const pageRecord=doc?.pageIndex?.find(p=>p.page===pageNo)||{};
+    const text=[pageRecord.text||"",pageRecord.ocrText||""].join(" ").replace(/\s+/g," ").trim();
     const clean=value=>String(value||"").replace(/\s+/g," ").replace(/^[\s:;,-]+|[\s:;,-]+$/g,"").trim();
     const aliases=[
       ["False Ceiling",/\b(?:FALSE\s*CEILING|POP\s*CEILING|GYPSUM\s*CEILING|CEILING\s*PLAN|CEILING\s*LAYOUT|RCP)\b/i],
@@ -197,7 +166,7 @@
       const scored=aliases.map(([name,pattern])=>({name,score:(title.match(new RegExp(pattern.source,"gi"))||[]).length*8+(text.match(new RegExp(pattern.source,"gi"))||[]).length})).sort((a,b)=>b.score-a.score);
       if(scored[0]?.score>0 && scored[0].score>(scored[1]?.score||0)) category=scored[0].name;
     }
-    const extractedRooms=extractVisibleGfcRooms(text);
+    const extractedRooms=extractVisibleGfcRooms(pageRecord.text||"",pageRecord.items||[],pageRecord.ocrText||"");
     const overrides=getPageMetadataOverrides()[metadataOverrideKey(doc.id,pageNo)]||{};
     const roomValue=overrides.room!==undefined?String(overrides.room):extractedRooms.join(", ");
     const rooms=/^room not identified$/i.test(roomValue.trim())?[]:roomValue.split(",").map(clean).filter(x=>x&&!/^room not identified$/i.test(x));
@@ -251,13 +220,16 @@
       const page = await loading.getPage(n);
       const content = await page.getTextContent();
       const items=(content.items||[]).map(x=>({str:x.str||"",transform:Array.isArray(x.transform)?x.transform.slice():[],width:Number(x.width)||0,height:Number(x.height)||0}));
-      let text=items.map(x=>x.str).join(" ");
-      if(extractVisibleGfcRooms(text).length===0){
-        try { const ocr=await ocrPdfPage(page); if(ocr)text += "\n"+ocr; } catch(error){console.warn("Optional drawing OCR unavailable",error);}
+      const text=items.map(x=>x.str).join(" ");
+      const isFloorPlan=/\bFLOOR\s*PLAN\b/i.test(text);
+      let ocrText="";
+      if(extractVisibleGfcRooms(text,items).filter(isPrimaryRoomName).length<(isFloorPlan?8:3)){
+        try { ocrText=await ocrPdfPage(page,isFloorPlan?8:3); } catch(error){console.warn("Optional drawing OCR unavailable",error);}
       }
-      textPages.push({ page: n, text, items });
+      textPages.push({ page: n, text, items, ocrText });
     }
     doc.pageIndex = textPages;
+    doc.intelligenceVersion = 2;
     await storeRecord("documents", doc);
     drawingDocs.push(doc);
     return doc;
@@ -360,7 +332,7 @@
     canvasRenderQueues.set(canvas, job);
     return job;
   }
-  function pageText(doc, n) { return doc?.pageIndex?.find(p=>p.page===n)?.text || ""; }
+  function pageText(doc, n) { const p=doc?.pageIndex?.find(x=>x.page===n); return p ? `${p.text||""} ${p.ocrText||""}` : ""; }
   async function renderDrawingSetRoomCards() {
     const container = $("roomPageCards");
     const room = $("roomMappingSelect")?.value || "";

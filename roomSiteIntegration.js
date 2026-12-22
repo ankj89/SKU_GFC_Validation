@@ -330,6 +330,7 @@ async function openGFCPageModal(pageNumber) {
 }
 
 function suggestRoomPages() {
+    if (typeof window.suggestPagesForMappedGfcRoom === "function") return window.suggestPagesForMappedGfcRoom();
     const room = getSelectedMappingRoom();
     if (!room || !isGFCPageIndexReady()) return;
     const normalized = normalizeRoomMapName(room);

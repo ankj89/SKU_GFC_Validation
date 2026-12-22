@@ -3873,3 +3873,17 @@ header h1{
 #validationSection #modularValidationViewer.is-minimized .modular-page-navigation { display:none !important; }
 #validationSection #modularValidationViewer.is-minimized .drawing-viewer-heading { min-height:30px !important; padding:0 !important; }
 #validationSection #modularValidationViewer .modular-overlay-actions button { white-space:nowrap; }
+
+
+/* V33: explicit BOQ-to-GFC room pairing and page classification column */
+.room-pair-mapping-controls{display:grid;grid-template-columns:minmax(220px,1fr) minmax(220px,1fr) auto;align-items:end;gap:12px;margin:10px 0 14px}
+.room-pair-mapping-controls>div{min-width:0;display:flex;flex-direction:column;gap:6px}
+.room-pair-mapping-controls .room-select{width:100%;min-width:0}
+.gfc-page-mapping-table{min-width:900px!important}
+.gfc-page-mapping-table th:nth-child(1){width:105px!important}
+.gfc-page-mapping-table th:nth-child(2){width:30%!important}
+.gfc-page-mapping-table th:nth-child(3){width:25%!important}
+.gfc-page-mapping-table th:nth-child(4){width:175px!important}
+.gfc-page-mapping-table th:nth-child(5){width:100px!important}
+.gfc-drawing-type-label{display:inline-block;padding:5px 8px;border-radius:6px;background:#eef3f8;color:#29445f;font-size:12px;font-weight:700;white-space:normal}
+@media(max-width:760px){.room-pair-mapping-controls{grid-template-columns:1fr}.room-pair-mapping-controls button{width:100%}}

@@ -3817,3 +3817,34 @@ header h1{
 #roomPageCards .gfc-map-checkbox { display:flex; align-items:center; justify-content:center; gap:7px; white-space:nowrap; }
 #roomPageCards .gfc-page-open-link { font-size:13px !important; }
 .room-mapping-mode { display:none !important; }
+
+
+/* V30.1: style the active Drawing Sets room-page renderer as a table */
+#roomPageCards.room-page-grid {
+  display:block !important; max-height:min(66vh,760px) !important;
+  overflow:auto !important; padding:0 !important;
+  border:1px solid #dce4ee !important; border-radius:10px !important;
+  background:#fff !important;
+}
+#roomPageCards .gfc-page-mapping-table {
+  width:100% !important; min-width:680px !important;
+  border-collapse:separate !important; border-spacing:0 !important;
+  table-layout:fixed !important;
+}
+#roomPageCards .gfc-page-mapping-table th {
+  position:sticky !important; top:0 !important; z-index:3 !important;
+  background:#edf3f9 !important; color:#263a52 !important;
+  padding:11px 13px !important; text-align:left !important;
+  border-bottom:1px solid #dce4ee !important;
+}
+#roomPageCards .gfc-page-mapping-table td {
+  padding:10px 13px !important; border-bottom:1px solid #e3e9f1 !important;
+  vertical-align:middle !important; overflow-wrap:anywhere !important;
+}
+#roomPageCards .gfc-page-mapping-table th:nth-child(1){width:115px!important}
+#roomPageCards .gfc-page-mapping-table th:nth-child(2){width:29%!important}
+#roomPageCards .gfc-page-mapping-table th:nth-child(3){width:38%!important}
+#roomPageCards .gfc-page-mapping-table th:nth-child(4){width:90px!important}
+#roomPageCards .gfc-page-mapping-table tr.mapped td{background:#f0f6ff!important}
+#roomPageCards .gfc-map-checkbox{display:flex;justify-content:center;align-items:center;gap:7px;white-space:nowrap}
+#roomPageCards .gfc-page-open-link{border:0;background:transparent;color:#1558a6;font-weight:700;cursor:pointer;padding:4px}

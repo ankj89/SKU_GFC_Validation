@@ -79,21 +79,62 @@
     return doc;
   }
   function pageMetadata(doc,pageNo) {
-    const text=pageText(doc,pageNo).replace(/\s+/g," ").trim();
-    const readLabel=(labels)=>{
-      for(const label of labels){
-        const re=new RegExp("\\b"+label+"\\s*[:：-]\\s*([^|;]{2,100}?)(?=\\s+(?:DRAWING\\s+NO|DRAWING\\s+NAME|REVISION|DATE|DRAWN\\s+BY|PROJECT\\s+ID|SUPER\\s+CATEGORY|SUB\\s+SUPER\\s+CATEGORY)\\s*[:：-]|[|;]|$)","i");
-        const m=text.match(re); if(m)return m[1].trim();
+    const text = pageText(doc,pageNo).replace(/\s+/g," ").trim();
+    const upper = text.toUpperCase();
+    const clean = value => String(value || "").replace(/\s+/g," ").replace(/^[\s:;,-]+|[\s:;,-]+$/g,"").trim();
+    const roomLabels = [
+      ["Bedroom-1", /\b(?:MASTER\s*BEDROOM|BEDROOM\s*0?1|BED\s*ROOM\s*0?1|BR\s*0?1)\b/i],
+      ["Bedroom-2", /\b(?:BEDROOM\s*0?2|BED\s*ROOM\s*0?2|BR\s*0?2)\b/i],
+      ["Bedroom-3", /\b(?:BEDROOM\s*0?3|BED\s*ROOM\s*0?3|BR\s*0?3)\b/i],
+      ["Common Bath", /\b(?:COMMON\s*BATH(?:ROOM)?|COMMON\s*TOILET|GUEST\s*TOILET)\b/i],
+      ["BR2 Bath", /\b(?:BR\s*2\s*BATH|BEDROOM\s*2\s*BATH)\b/i],
+      ["Living", /\bLIVING(?:\s*&\s*DINING|\s*ROOM)?\b/i],
+      ["Dining", /\bDINING(?:\s*ROOM)?\b/i],
+      ["Kitchen", /\bKITCHEN\b/i], ["Passage", /\bPASSAGE|CORRIDOR\b/i],
+      ["Foyer", /\bFOYER\b/i], ["Balcony", /\bBALCONY\b/i], ["Utility", /\bUTILITY\b/i]
+    ];
+    let room = "";
+    // Prefer explicit ROOM NAME / ROOM labels, but strip drawing descriptors.
+    const label = text.match(/\bROOM(?:\s*NAME)?\s*[:：-]\s*([^|;]{2,90}?)(?=\s+(?:CATEGORY|SUPER\s+CATEGORY|SUB\s+SUPER\s+CATEGORY|SKU|DESCRIPTION|DRAWING\s+NO|DRAWING\s+NAME|DATE|SCALE)\s*[:：-]|[|;]|$)/i);
+    const labelText = clean(label?.[1]).replace(/\b(?:FLOOR\s*PLAN|ELEVATION.*|SECTION.*|LAYOUT.*)$/i,"").trim();
+    const candidates = [labelText, upper];
+    for (const candidate of candidates) {
+      for (const [name,pattern] of roomLabels) {
+        if (pattern.test(candidate)) { room=name; break; }
       }
-      return "";
-    };
-    const room=readLabel(["ROOM NAME","ROOM"])||doc.roomName||"";
-    let category="";
-    const re=/Super\s+Category\s*[:：-]\s*([^|;]{2,80})/gi;
-    let m;
-    while((m=re.exec(text))){
-      const before=text.slice(Math.max(0,m.index-5),m.index);
-      if(!/Sub\s*$/i.test(before)){category=m[1].trim().split(/\s+(?:Sub Super Category|SKU|Description)\s*[:：-]/i)[0].trim();break;}
+      if (room) break;
+    }
+    if (!room && /\bROOM\s*[-:]?\s*0?1\b/i.test(upper)) room="Bedroom-1";
+    if (!room && /\bROOM\s*[-:]?\s*0?2\b/i.test(upper)) room="Bedroom-2";
+    if (!room && /\bROOM\s*[-:]?\s*0?3\b/i.test(upper)) room="Bedroom-3";
+
+    const explicitCategory = text.match(/\b(?:SUPER\s+CATEGORY|CATEGORY|TRADE|DISCIPLINE)\s*[:：-]\s*([^|;]{2,80}?)(?=\s+(?:SUB\s+SUPER\s+CATEGORY|SKU|DESCRIPTION|DRAWING\s+NO|DRAWING\s+NAME|DATE)\s*[:：-]|[|;]|$)/i);
+    const categoryAliases = [
+      ["False Ceiling", /\b(?:FALSE\s*CEILING|POP\s*CEILING|GYPSUM\s*CEILING|CEILING\s*PLAN|CEILING\s*LAYOUT|RCP)\b/i],
+      ["Flooring", /\b(?:FLOORING|FLOOR\s*PLAN|FLOOR\s*TILE|VITRIFIED|SKIRTING|MARBLE\s*FLOOR)\b/i],
+      ["Electrical", /\b(?:ELECTRICAL|SWITCH\s*BOARD|POWER\s*POINT|SOCKET|WIRING|CONDUIT|DB\s*BOX)\b/i],
+      ["Lighting", /\b(?:LIGHTING\s*PLAN|LIGHT\s*POINT|DOWNLIGHT|SPOTLIGHT|TRACK\s*LIGHT|COVE\s*LIGHT)\b/i],
+      ["Plumbing", /\b(?:PLUMBING|WATER\s*SUPPLY|DRAINAGE|SANITARY|FAUCET|SHOWER|WASH\s*BASIN)\b/i],
+      ["Carpentry", /\b(?:CARPENTRY|WARDROBE|SHUTTER|PLYWOOD|HDHMR|MODULAR\s*KITCHEN|CABINET)\b/i],
+      ["Painting", /\b(?:PAINTING|EMULSION|TEXTURE\s*PAINT|PUTTY|PRIMER|WALL\s*PAINT)\b/i],
+      ["Civil", /\b(?:CIVIL|DEMOLITION|BRICK\s*WALL|BLOCK\s*WALL|PLASTER|PUNNING|MASONRY|WATERPROOFING|WALL\s*NICHE)\b/i],
+      ["Glass & Mirror", /\b(?:MIRROR|GLASS\s*PARTITION|TOUGHENED\s*GLASS|GLASS\s*DOOR)\b/i],
+      ["HVAC", /\b(?:HVAC|VRV|VRF|SPLIT\s*AC|AIR\s*CONDITIONING)\b/i]
+    ];
+    let category = "";
+    if (explicitCategory) {
+      const raw = clean(explicitCategory[1]);
+      category = categoryAliases.find(([name,pattern]) => normalize(raw)===normalize(name) || pattern.test(raw))?.[0] || "";
+    }
+    if (!category) {
+      // Prioritize title-block/category signals; otherwise use repeated drawing keywords.
+      const title = text.match(/\b(?:DRAWING\s*TITLE|DRG\.?\s*TITLE|DRAWING\s*NAME)\s*[:：-]\s*([^|;]{2,100})/i)?.[1] || "";
+      const scored = categoryAliases.map(([name,pattern]) => ({
+        name,
+        score: (title.match(new RegExp(pattern.source,"gi"))||[]).length*8 +
+               (text.match(new RegExp(pattern.source,"gi"))||[]).length
+      })).sort((a,b)=>b.score-a.score);
+      if (scored[0]?.score>0 && scored[0].score>(scored[1]?.score||0)) category=scored[0].name;
     }
     return {room:room||"Room not identified",category:category||"Category not identified"};
   }
@@ -233,52 +274,39 @@
       return;
     }
     const search = ($("roomPageSearch")?.value || "").toLowerCase().trim();
-    const mapped = new Set(mappedPages(room, doc.id));
-    const fullHomePages = new Set((drawingMappings["full home"]?.[doc.id] || []).map(Number));
     const filtered = Array.from({length:doc.pageCount},(_,i)=>i+1).filter(n => {
-      const text = pageText(doc,n).toLowerCase();
-      return !search || `page ${n} ${doc.name} ${text}`.includes(search);
+      const meta=pageMetadata(doc,n), text=pageText(doc,n).toLowerCase();
+      return !search || `page ${n} ${doc.name} ${text} ${meta.room} ${meta.category}`.toLowerCase().includes(search);
     });
     $("roomPageFilterCount") && ($("roomPageFilterCount").textContent = `${filtered.length} of ${doc.pageCount} pages`);
-    container.innerHTML = filtered.map(n=>`
-      <article class="room-page-card-wrap">
-        <button type="button" class="room-page-card ${mapped.has(n)?"selected":""}" data-drawing-page="${n}">
-          <span class="room-page-top"><b>${escapeHtml(doc.name)} · Page ${n}</b><span>${mapped.has(n)?"Mapped":"＋ Map page"}</span></span>
-          <span class="room-page-meta">Room: ${escapeHtml(pageMetadata(doc,n).room)} · Category: ${escapeHtml(pageMetadata(doc,n).category)}</span>
-          <span class="room-page-text">${escapeHtml(pageText(doc,n).slice(0,240) || "No extractable text; inspect the page preview.")}</span>
-        </button>
-        <button type="button" class="full-home-toggle ${fullHomePages.has(n)?"active":""}" data-drawing-fullhome="${n}">
-          ${fullHomePages.has(n)?"✓ Full-home · mapped to all rooms":"＋ Mark as full-home drawing"}
-        </button>
-      </article>`).join("") || '<div class="empty-state">No pages match this search.</div>';
-    container.querySelectorAll("[data-drawing-page]").forEach(btn => btn.addEventListener("click",()=>{
-      const n=Number(btn.dataset.drawingPage);
-      const key=normalize(room);
-      if(!drawingMappings[key]) drawingMappings[key]={};
+    container.innerHTML = `
+      <table class="gfc-page-mapping-table">
+        <thead><tr><th>Page No.</th><th>Room</th><th>Category</th><th>Map</th></tr></thead>
+        <tbody>${filtered.map(n=>{
+          const meta=pageMetadata(doc,n), mapped=mappedPages(room,doc.id).includes(n);
+          return `<tr class="${mapped?"mapped":""}">
+            <td><button type="button" class="gfc-page-open-link" data-open-drawing-page="${n}">Page ${n} ↗</button></td>
+            <td>${escapeHtml(meta.room)}</td><td>${escapeHtml(meta.category)}</td>
+            <td><label class="gfc-map-checkbox"><input type="checkbox" data-map-drawing-page="${n}" ${mapped?"checked":""}> Yes</label></td>
+          </tr>`;
+        }).join("") || '<tr><td colspan="4">No pages match this search.</td></tr>'}</tbody>
+      </table>`;
+    container.querySelectorAll("[data-map-drawing-page]").forEach(input=>input.addEventListener("change",()=>{
+      const n=Number(input.dataset.mapDrawingPage), key=normalize(room);
+      if(!drawingMappings[key])drawingMappings[key]={};
       const pages=new Set(drawingMappings[key][doc.id]||[]);
-      pages.has(n)?pages.delete(n):pages.add(n);
+      input.checked?pages.add(n):pages.delete(n);
       drawingMappings[key][doc.id]=[...pages].sort((a,b)=>a-b);
-      saveMappings(); renderDrawingSetRoomCards(); renderDrawingMappingSummary();
-    }));
-    container.querySelectorAll("[data-drawing-fullhome]").forEach(btn=>btn.addEventListener("click",()=>{
-      const n=Number(btn.dataset.drawingFullhome);
-      if(!drawingMappings["full home"])drawingMappings["full home"]={};
-      const pages=new Set(drawingMappings["full home"][doc.id]||[]);
-      pages.has(n)?pages.delete(n):pages.add(n);
-      drawingMappings["full home"][doc.id]=[...pages].sort((a,b)=>a-b);
       saveMappings();renderDrawingSetRoomCards();renderDrawingMappingSummary();
     }));
-    const previewN = filtered[0] || 1;
-    const previewCanvas = $("roomPagePreviewCanvas");
-    const previewTitle = $("roomPagePreviewTitle");
-    if (previewTitle) previewTitle.textContent = `${type === "GFC" ? "GFC" : "Modular"} · ${doc.name} · Page ${previewN}`;
-    try { await renderDocPage(doc, previewN, previewCanvas, 2.4); } catch(e) { console.warn("Room preview render failed",e); }
-    container.querySelectorAll("[data-drawing-page]").forEach(btn=>btn.addEventListener("mouseenter",async()=>{
-      const n=Number(btn.dataset.drawingPage);
-      if(previewTitle) previewTitle.textContent=`${type==="GFC"?"GFC":"Modular"} · ${doc.name} · Page ${n}`;
-      await renderDocPage(doc,n,previewCanvas,2.4);
+    container.querySelectorAll("[data-open-drawing-page]").forEach(button=>button.addEventListener("click",async()=>{
+      const modal=$("gfcPageModal"), canvas=$("gfcPageModalCanvas"), modalTitle=$("gfcPageModalTitle");
+      if(!modal||!canvas)return;
+      const n=Number(button.dataset.openDrawingPage);
+      if(modalTitle)modalTitle.textContent=`${doc.name} · Page ${n}`;
+      modal.classList.remove("hidden");
+      try{await renderDocPage(doc,n,canvas,2.2);}catch(error){console.error("GFC page preview failed",error);}
     }));
-    renderDrawingMappingSummary();
   }
   function renderDrawingMappingSummary() {
     const rooms=typeof getProjectRoomNames==="function"?getProjectRoomNames():[];
